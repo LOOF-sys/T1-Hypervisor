@@ -1,14 +1,34 @@
-#include <efi.h>
+#include "bl_utils.h"
 
-#include <efi/protocol/efi-lip.h>
-#include <efi/protocol/efi-dbp.h>
-#include <efi/protocol/efi-sfsp.h>
+EFI_STATUS ChainLoadBootloader(EFI_HANDLE ImageHandle, EFI_HANDLE DeviceHandle)
+{
+    EFI_STATUS   Status;
+    EFI_HANDLE   NewImageHandle;
 
-EFI_GUID gEfiLoadedImageProtocolGuid = EFI_LOADED_IMAGE_PROTOCOL_GUID;
-EFI_GUID gEfiDriverBindingProtocolGuid = EFI_DRIVER_BINDING_PROTOCOL_GUID;
-EFI_GUID gEfiSimpleFileSystemProtocolGuid = EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID;
+    // Build a file device path: DeviceHandle + \EFI\BOOT\bootx64.efi
+    EFI_DEVICE_PATH_PROTOCOL* FilePath = FileDevicePath(
+        DeviceHandle,
+        L"\\EFI\\BOOT\\bootx64.efi"
+    );
 
-void ExitBootServices(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable)
+    // Load the image into memory
+    Status = EfiSystemTable->BootServices->LoadImage(
+        EFI_FALSE,          // BootPolicy = FALSE for apps, TRUE for OS loaders
+        NULL,    // Parent image
+        FilePath,       // Device path to the .efi file
+        NULL,           // Load from device path, not a buffer
+        0,
+        &NewImageHandle
+    );
+    if (EFI_ERROR(Status)) return Status;
+
+    // Hand off execution — this typically does not return
+    Status = EfiSystemTable->BootServices->StartImage(NewImageHandle, NULL, NULL);
+
+    return Status; // Only reached if StartImage fails
+}
+
+EFI_STATUS ExitBootServices(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable)
 {
     EFI_STATUS Status;
     UINTN HandleCount;
@@ -24,4 +44,38 @@ void ExitBootServices(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable)
         &HandleCount,
         &Handles
     );
+
+    if (EFI_ERROR(Status)) return Status;
+
+    // iterate all efi handles that support the sfs protocol
+    for (uint64_t i = 0; i < HandleCount; i++)
+    {
+        if (Handles[i] == ImageHandle) continue;
+
+        Status = SystemTable->BootServices->OpenProtocol(
+            Handles[i],
+            &gEfiSimpleFileSystemProtocolGuid,
+            (void**)&FileSystem,
+            ImageHandle, NULL,
+            EFI_OPEN_PROTOCOL_GET_PROTOCOL
+        );
+        if (EFI_ERROR(Status)) continue;
+
+        Status = FileSystem->OpenVolume(FileSystem, &Root);
+        if (EFI_ERROR(Status)) continue;
+
+        // Try to open the target file
+        Status = Root->Open(Root, &BootFile, L"\\EFI\\BOOT\\bootx64.efi", EFI_FILE_MODE_READ, 0);
+        if (!EFI_ERROR(Status)) {
+            // Found it — Handles[i] is your target device
+            BootFile->Close(BootFile);
+            Root->Close(Root);
+
+            ChainLoadBootloader(ImageHandle, Handles[i]);
+            break;
+        }
+        Root->Close(Root);
+    }
+
+    return EFI_ABORTED;
 }

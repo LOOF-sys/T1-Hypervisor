@@ -77,6 +77,7 @@
 #define EFI_ERR_MASK (0x8 << (EFI_WORD_SIZE - 4))
 #define EFI_ERR_PIAS_MASK (0xa << (EFI_WORD_SIZE - 4))
 #define EFI_ERR_OEM_MASK (0xc << (EFI_WORD_SIZE - 4))
+#define EFI_ERROR(status) (status != EFI_SUCCESS)
 
 #define EFI_LOAD_ERROR 1
 #define EFI_INVALID_PARAMETER 2

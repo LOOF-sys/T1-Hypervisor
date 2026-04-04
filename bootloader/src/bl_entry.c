@@ -1,12 +1,4 @@
-#include <efi.h>
-
-#include <efi/protocol/efi-lip.h>
-#include <efi/protocol/efi-dbp.h>
-#include <efi/protocol/efi-sfsp.h>
-
-EFI_GUID gEfiLoadedImageProtocolGuid = EFI_LOADED_IMAGE_PROTOCOL_GUID;
-EFI_GUID gEfiDriverBindingProtocolGuid = EFI_DRIVER_BINDING_PROTOCOL_GUID;
-EFI_GUID gEfiSimpleFileSystemProtocolGuid = EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID;
+#include "bl_utils.h"
 
 /* UEFI APPLICATION 2 HYPERVISOR 2 OS
 * uefi application will allocate uefi memory of type "EfiRuntimeServicesCode" forr the hypervisor to load, after the hypervisor is mapped according to the PE format & its primary export
@@ -24,6 +16,8 @@ EFI_STATUS EfiEntry(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable)
 {
     EFI_STATUS Status;
 
+    InitEfiSystemTable(SystemTable);
+
     EFI_LOADED_IMAGE_PROTOCOL* LoadedImage = NULL;
     Status = SystemTable->BootServices->HandleProtocol(
         ImageHandle,
@@ -37,6 +31,8 @@ EFI_STATUS EfiEntry(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable)
         NULL,
         (VOID**)&DriverBinding
     );
+
+    ExitBootServices(ImageHandle, SystemTable);
 
     return EFI_SUCCESS;
 }

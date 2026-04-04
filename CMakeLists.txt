@@ -1,24 +1,26 @@
 cmake_minimum_required(VERSION 4.2)
 add_library(cdboot MODULE
-    src/entry.c
+    bootloader/src/bl_entry.c
+    bootloader/src/bl_exit.c
+    bootloader/src/bl_utils.c
+    bootloader/src/bl_virtualize.c
     )
-
-add_library(
 
 set_target_properties(cdboot PROPERTIES
     PREFIX ""
-    OUTPUT_NAME "cdboot"
+    OUTPUT_NAME "bootx64"
     SUFFIX ".efi"
     )
 
 target_include_directories(cdboot SYSTEM PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/include"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/efi"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bootloader/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bootloader/include/efi"
     )
 
 if (MSVC)
     target_compile_options(cdboot PRIVATE
         /GS-
+        /Oi-
         )
     
     target_link_options(cdboot PRIVATE

@@ -1,0 +1,37 @@
+#include <efi.h>
+
+#include <efi/protocol/efi-lip.h>
+#include <efi/protocol/efi-dbp.h>
+#include <efi/protocol/efi-sfsp.h>
+
+extern EFI_SYSTEM_TABLE* EfiSystemTable;
+extern EFI_GUID gEfiLoadedImageProtocolGuid;
+extern EFI_GUID gEfiDriverBindingProtocolGuid;
+extern EFI_GUID gEfiSimpleFileSystemProtocolGuid;
+extern EFI_GUID gEfiDevicePathProtocolGuid;
+
+// bl_exit routines
+EFI_STATUS ExitBootServices(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable);
+
+void memset(void* address, uint8_t value, uint64_t length);
+void memcpy(void* dst, void* src, uint64_t length);
+int strlen(const char* string);
+int wstrlen(const wchar_t* string);
+
+// sets up global ref to system table
+void InitEfiSystemTable(EFI_SYSTEM_TABLE* SystemTable);
+
+// ─── Helper: return total byte length of a device path including END node ─────
+UINTN GetDevicePathSize(EFI_DEVICE_PATH_PROTOCOL* DevPath);
+
+// ─── Helper: write a 2-byte length field into a node header ──────────────────
+VOID SetDevicePathNodeLength(EFI_DEVICE_PATH_PROTOCOL* Node, UINTN Length);
+
+// ─── Main function ────────────────────────────────────────────────────────────
+//
+// Builds a device path of the form:
+//   [DeviceHandle's existing path] + [FILEPATH node: FileName] + [END]
+//
+// Caller is responsible for freeing the returned buffer with gBS->FreePool()
+//
+EFI_DEVICE_PATH_PROTOCOL* FileDevicePath(EFI_HANDLE DeviceHandle, CHAR16* FileName);
