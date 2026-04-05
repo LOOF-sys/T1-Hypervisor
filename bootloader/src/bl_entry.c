@@ -32,7 +32,11 @@ EFI_STATUS EfiEntry(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable)
         (VOID**)&DriverBinding
     );
 
+    dbgprint(L"EFI Handle: ", 1, ImageHandle);
+
     ExitBootServices(ImageHandle, SystemTable);
 
+    dbgprint(L"Failed to exit boot services", 0, 0);
+    StallSystem();
     return EFI_SUCCESS;
 }

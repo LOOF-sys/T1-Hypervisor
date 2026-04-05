@@ -9,6 +9,7 @@ extern EFI_GUID gEfiLoadedImageProtocolGuid;
 extern EFI_GUID gEfiDriverBindingProtocolGuid;
 extern EFI_GUID gEfiSimpleFileSystemProtocolGuid;
 extern EFI_GUID gEfiDevicePathProtocolGuid;
+extern EFI_GUID gEfiSimpleTextOutputProtocolGuid;
 
 // bl_exit routines
 EFI_STATUS ExitBootServices(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable);
@@ -17,6 +18,9 @@ void memset(void* address, uint8_t value, uint64_t length);
 void memcpy(void* dst, void* src, uint64_t length);
 int strlen(const char* string);
 int wstrlen(const wchar_t* string);
+void printptrs(uint16_t count, ...);
+void StallSystem();
+#define dbgprint(i, c, ...) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, i); printptrs(c, __VA_ARGS__); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, L"\r\n")
 
 // sets up global ref to system table
 void InitEfiSystemTable(EFI_SYSTEM_TABLE* SystemTable);

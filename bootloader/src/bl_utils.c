@@ -15,12 +15,101 @@ extern EFI_GUID gEfiLoadedImageProtocolGuid = EFI_LOADED_IMAGE_PROTOCOL_GUID;
 extern EFI_GUID gEfiDriverBindingProtocolGuid = EFI_DRIVER_BINDING_PROTOCOL_GUID;
 extern EFI_GUID gEfiSimpleFileSystemProtocolGuid = EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID;
 extern EFI_GUID gEfiDevicePathProtocolGuid = EFI_DEVICE_PATH_PROTOCOL_GUID;
+extern EFI_GUID gEfiSimpleTextOutputProtocolGuid = EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL_GUID;
 
 void InitEfiSystemTable(EFI_SYSTEM_TABLE* SystemTable)
 {
     if (EfiSystemTable) return;
     EfiSystemTable = SystemTable;
 }
+
+void Pointer2String(uint64_t value, wchar_t* output)
+{
+    uint8_t current_shift = 0;
+    uint8_t current_value = (value >> current_shift) & 0xf;
+    for (uint8_t i = 15; current_shift < 64; i--, current_shift = current_shift + 4)
+    {
+        current_value = (value >> current_shift) & 0xf;
+        switch (current_value)
+        {
+        case 0:
+            output[i] = '0';
+            break;
+        case 1:
+            output[i] = '1';
+            break;
+        case 2:
+            output[i] = '2';
+            break;
+        case 3:
+            output[i] = '3';
+            break;
+        case 4:
+            output[i] = '4';
+            break;
+        case 5:
+            output[i] = '5';
+            break;
+        case 6:
+            output[i] = '6';
+            break;
+        case 7:
+            output[i] = '7';
+            break;
+        case 8:
+            output[i] = '8';
+            break;
+        case 9:
+            output[i] = '9';
+            break;
+        case 10:
+            output[i] = 'A';
+            break;
+        case 11:
+            output[i] = 'B';
+            break;
+        case 12:
+            output[i] = 'C';
+            break;
+        case 13:
+            output[i] = 'D';
+            break;
+        case 14:
+            output[i] = 'E';
+            break;
+        case 15:
+            output[i] = 'F';
+            break;
+        }
+    }
+}
+
+void StallSystem()
+{
+    for (uint64_t i = 1; i != 0; i++);
+}
+
+void printptrs(uint16_t count, ...)
+{
+    if (!count) return;
+    wchar_t* pointer_list = 0;
+    EfiSystemTable->BootServices->AllocatePool(AllocateAnyPages, ((count * 18)*2) + 1, &pointer_list);
+    va_list varadic_args;
+    __va_start(&varadic_args, count);
+    for (uint32_t i = 0; i < count; i++)
+    {
+        Pointer2String(__crt_va_arg(varadic_args, uint64_t), pointer_list + (i*18));
+        if (i + 1 != count)
+        {
+            pointer_list[(i * 18) - 1] = ' ';
+            pointer_list[(i * 18) - 2] = ',';
+        }
+    }
+    EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, pointer_list);
+    EfiSystemTable->BootServices->FreePool(pointer_list);
+}
+
+#define dbgprint(i, c, ...) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, i); printptrs(c, __VA_ARGS__); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, L"\r\n")
 
 void memset(void* address, uint8_t value, uint64_t length)
 {
