@@ -16,7 +16,7 @@ EFI_STATUS EfiEntry(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable)
 {
     EFI_STATUS Status;
 
-    InitEfiSystemTable(SystemTable);
+    InitBootloader(SystemTable, ImageHandle);
 
     EFI_LOADED_IMAGE_PROTOCOL* LoadedImage = NULL;
     Status = SystemTable->BootServices->HandleProtocol(

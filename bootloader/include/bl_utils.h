@@ -10,6 +10,7 @@ extern EFI_GUID gEfiDriverBindingProtocolGuid;
 extern EFI_GUID gEfiSimpleFileSystemProtocolGuid;
 extern EFI_GUID gEfiDevicePathProtocolGuid;
 extern EFI_GUID gEfiSimpleTextOutputProtocolGuid;
+extern EFI_GUID gEfiFileInfoGuid;
 
 // bl_exit routines
 EFI_STATUS ExitBootServices(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable);
@@ -22,8 +23,8 @@ void printptrs(uint16_t count, ...);
 void StallSystem();
 #define dbgprint(i, c, ...) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, i); printptrs(c, __VA_ARGS__); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, L"\r\n")
 
-// sets up global ref to system table
-void InitEfiSystemTable(EFI_SYSTEM_TABLE* SystemTable);
+// sets up global ref to system table and image handle
+void InitBootloader(EFI_SYSTEM_TABLE* SystemTable, EFI_HANDLE* ImageHandle);
 
 // ─── Helper: return total byte length of a device path including END node ─────
 UINTN GetDevicePathSize(EFI_DEVICE_PATH_PROTOCOL* DevPath);

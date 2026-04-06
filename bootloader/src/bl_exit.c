@@ -23,6 +23,8 @@ EFI_STATUS ChainLoadBootloader(EFI_HANDLE ImageHandle, EFI_HANDLE DeviceHandle)
     if (EFI_ERROR(Status)) return Status;
 
     // Hand off execution — this typically does not return
+    dbgprint("Starting bootx64.efi", 0, 0);
+    dbgprint((wchar_t*)(FilePath + 1), 0, 0);
     Status = EfiSystemTable->BootServices->StartImage(NewImageHandle, NULL, NULL);
 
     return Status; // Only reached if StartImage fails
@@ -74,11 +76,16 @@ EFI_STATUS ExitBootServices(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTabl
 
         // Try to open the target file
         Status = Root->Open(Root, &BootFile, L"\\EFI\\BOOT\\bootx64.efi", EFI_FILE_MODE_READ, 0);
-        if (!EFI_ERROR(Status)) {
-            // Found it — Handles[i] is your target device
+        if (!EFI_ERROR(Status))
+        {
+            // conmvert this to an allocation and add +0x400 bytes to accoubnt for file name
+            EFI_FILE_INFO BootFileInfo;
+            INTN BootFileInfoSize = sizeof(BootFileInfo);
+            memset(&BootFileInfo, 0, BootFileInfoSize);
+            Status = BootFile->GetInfo(BootFile, &gEfiFileInfoGuid, &BootFileInfoSize, &BootFileInfo);
             BootFile->Close(BootFile);
             Root->Close(Root);
-            dbgprint(L"located a bootx64.efi", 1, Status);
+            dbgprint(L"located a bootx64.efi:", 5, BootFileInfoSize, BootFileInfo.FileSize, ImageHandle, Handles[i], Status);
             ChainLoadBootloader(ImageHandle, Handles[i]);
             break;
         }
