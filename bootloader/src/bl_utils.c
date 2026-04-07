@@ -3,6 +3,8 @@
 #include <efi/protocol/efi-lip.h>
 #include <efi/protocol/efi-dbp.h>
 #include <efi/protocol/efi-sfsp.h>
+#include <efi/protocol/efi-bio.h>
+#include <efi/protocol/efi-dp2tp.h>
 
 #define END_DEVICE_PATH_TYPE 0x7F
 #define END_ENTIRE_DEVICE_PATH_SUBTYPE 0xFF
@@ -18,6 +20,9 @@ extern EFI_GUID gEfiSimpleFileSystemProtocolGuid = EFI_SIMPLE_FILE_SYSTEM_PROTOC
 extern EFI_GUID gEfiDevicePathProtocolGuid = EFI_DEVICE_PATH_PROTOCOL_GUID;
 extern EFI_GUID gEfiSimpleTextOutputProtocolGuid = EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL_GUID;
 extern EFI_GUID gEfiFileInfoGuid = EFI_FILE_INFO_ID;
+extern EFI_GUID gEfiFileSystemInfoGuid = EFI_FILE_SYSTEM_INFO_ID;
+extern EFI_GUID gEfiBlockIoProtocolGuid = EFI_BLOCK_IO_PROTOCOL_GUID;
+extern EFI_GUID gEfiDevicePathToTextProtocolGuid = EFI_DEVICE_PATH_TO_TEXT_PROTOCOL_GUID;
 
 void InitBootloader(EFI_SYSTEM_TABLE* SystemTable, EFI_HANDLE* ImageHandle)
 {
@@ -89,7 +94,7 @@ void Pointer2String(uint64_t value, wchar_t* output)
 
 void StallSystem()
 {
-    for (uint64_t i = 1; i != 0; i++);
+    EfiSystemTable->BootServices->Stall(0xffffffff);
 }
 
 void printptrs(uint16_t count, ...)
@@ -114,7 +119,11 @@ void printptrs(uint16_t count, ...)
 }
 
 #define dbgprint(i, c, ...) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, i); printptrs(c, __VA_ARGS__); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, L"\r\n")
+#define dbgprint_split(s1, s2) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s1); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s2); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, L"\r\n")
+#define sldbgprint(i, c, ...) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, i); printptrs(c, __VA_ARGS__);
+#define sldbgprint_split(s1, s2) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s1); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s2);
 
+#pragma optimize("", off)
 void memset(void* address, uint8_t value, uint64_t length)
 {
     for (uint64_t i = 0; i < length; i++)
@@ -125,11 +134,14 @@ void memset(void* address, uint8_t value, uint64_t length)
 
 void memcpy(void* dst, void* src, uint64_t length)
 {
+    //dbgprint(L"memcpy(): LOG STARTED: ", 0, 0);
     for (uint64_t i = 0; i < length; i++)
     {
+        //dbgprint(L"memcpy(): write log: ", 2, ((uint8_t*)dst + i), ((uint8_t*)src + i));
         *((uint8_t*)dst + i) = *((uint8_t*)src + i);
     }
 }
+#pragma optimize("", on)
 
 int strlen(const char* string)
 {
@@ -146,15 +158,25 @@ int wstrlen(const wchar_t* string)
 #define ZeroMem(dst, len) memset(dst, 0, len)
 #define CopyMem(dst, src, len) memcpy(dst, src, len)
 #define StrLen(str) wstrlen(str)
-
-/*
-* claude coded all of this lol
-*/
+#define alloc(size, pointer) EfiSystemTable->BootServices->AllocatePool(AllocateAnyPages, size, pointer)
+#define free(ptr) EfiSystemTable->BootServices->FreePool(ptr)
 
 UINTN GetDevicePathSize(EFI_DEVICE_PATH_PROTOCOL* DevPath)
 {
     EFI_DEVICE_PATH_PROTOCOL* Node = DevPath;
-    while (!(Node->Type == END_DEVICE_PATH_TYPE && Node->SubType == END_ENTIRE_DEVICE_PATH_SUBTYPE)) Node = (EFI_DEVICE_PATH_PROTOCOL*)((UINT8*)Node + Node->Length);
+    while (!(Node->Type == END_DEVICE_PATH_TYPE && Node->SubType == END_ENTIRE_DEVICE_PATH_SUBTYPE))
+    {
+        /*
+        sldbgprint(L"GetDevicePathSize(): Length: ", 1, Node->Length)
+        sldbgprint_split(L", Path: [", (wchar_t*)(Node + 1));
+        sldbgprint_split(L"], [", (wchar_t*)(Node + 1) + 1);
+        sldbgprint_split(L"], [", (wchar_t*)(Node + 1) + 2);
+        sldbgprint_split(L"], [", (wchar_t*)(Node + 1) + 3);
+        sldbgprint_split(L"], [", (wchar_t*)(Node + 1) + 4);
+        sldbgprint_split(L"], [", (wchar_t*)(Node + 1) + 5, 0, 0);
+        dbgprint(L"]", 0, 0);*/
+        Node = (EFI_DEVICE_PATH_PROTOCOL*)((UINT8*)Node + Node->Length);
+    }
     // return total path nodes region for full path length of this device
     return (UINTN)((UINT8*)Node - (UINT8*)DevPath);
 }
@@ -179,6 +201,8 @@ EFI_DEVICE_PATH_PROTOCOL* FileDevicePath(EFI_HANDLE DeviceHandle, CHAR16* FileNa
     UINTN  FileNodeSize;     // FILEPATH node header + string
     UINTN  TotalSize;
 
+    dbgprint(L"FileDevicePath(): Entered routine", 0, 0);
+
     // ── 1. Get the base device path from the handle ──────────────────────────
     Status = EfiSystemTable->BootServices->OpenProtocol(
         DeviceHandle,
@@ -193,6 +217,7 @@ EFI_DEVICE_PATH_PROTOCOL* FileDevicePath(EFI_HANDLE DeviceHandle, CHAR16* FileNa
     {
         dbgprint(L"FileDevicePath(): failed to obtain a path protocol for specified device, code: ", 1, Status);
         DevicePath = NULL;
+        return NULL;
     }
 
     // get length of all path nodes forming path to device, then get file path length with node header length, then allocate combine path
@@ -200,16 +225,21 @@ EFI_DEVICE_PATH_PROTOCOL* FileDevicePath(EFI_HANDLE DeviceHandle, CHAR16* FileNa
     FileNameSize = (StrLen(FileName) + 1) * sizeof(CHAR16);
     FileNodeSize = sizeof(EFI_DEVICE_PATH_PROTOCOL) + FileNameSize;
     TotalSize = DevicePathSize + FileNodeSize + sizeof(EFI_DEVICE_PATH_PROTOCOL);
-    Status = EfiSystemTable->BootServices->AllocatePool(EfiBootServicesData, TotalSize, (VOID**)&FullPath);
+    alloc(TotalSize, &FullPath);
+    dbgprint(L"FileDevicePath(): DEBUG 1: ", 5, DevicePathSize, FileNameSize, FileNodeSize, TotalSize, Status);
 
     // clear region for write & write device path first to be appended to by the file path nodes
     ZeroMem(FullPath, TotalSize);
     CopyMem(FullPath, DevicePath, DevicePathSize);
 
+    dbgprint(L"FileDevicePath(): DEBUG 2: ", 1, FullPath);
+
     FileNode = (EFI_DEVICE_PATH_PROTOCOL*)((UINT8*)FullPath + DevicePathSize);
     FileNode->Type = MEDIA_DEVICE_PATH;       // 0x04
     FileNode->SubType = MEDIA_FILEPATH_DP;        // 0x04
     FileNode->Length = (uint16_t)FileNodeSize;
+
+    dbgprint(L"FileDevicePath(): DEBUG 3: ", 1, FileNode);
 
     // Copy the filename string immediately after the node header
     CopyMem(
@@ -218,11 +248,15 @@ EFI_DEVICE_PATH_PROTOCOL* FileDevicePath(EFI_HANDLE DeviceHandle, CHAR16* FileNa
         FileNameSize
     );
 
+    dbgprint(L"FileDevicePath(): DEBUG 4", 0, 0);
+
     // append end node to the file path
     EndNode = (EFI_DEVICE_PATH_PROTOCOL*)((UINT8*)FileNode + FileNodeSize);
     EndNode->Type = END_DEVICE_PATH_TYPE;          // 0x7F
     EndNode->SubType = END_ENTIRE_DEVICE_PATH_SUBTYPE; // 0xFF
     EndNode->Length = sizeof(EFI_DEVICE_PATH_PROTOCOL);
+
+    dbgprint(L"FileDevicePath(): Exiting routine", 0, 0);
 
     return FullPath;
 }

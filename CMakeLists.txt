@@ -4,7 +4,7 @@ add_library(cdboot MODULE
     bootloader/src/bl_exit.c
     bootloader/src/bl_utils.c
     bootloader/src/bl_virtualize.c
-    )
+     "bootloader/include/efi/protocol/efi-bio.h" "bootloader/include/efi/protocol/efi_disk.h" "bootloader/include/efi/protocol/efi-dp2tp.h")
 
 set_target_properties(cdboot PROPERTIES
     PREFIX ""
