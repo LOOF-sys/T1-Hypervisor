@@ -134,26 +134,24 @@ void memset(void* address, uint8_t value, uint64_t length)
 
 void memcpy(void* dst, void* src, uint64_t length)
 {
-    //dbgprint(L"memcpy(): LOG STARTED: ", 0, 0);
     for (uint64_t i = 0; i < length; i++)
     {
-        //dbgprint(L"memcpy(): write log: ", 2, ((uint8_t*)dst + i), ((uint8_t*)src + i));
         *((uint8_t*)dst + i) = *((uint8_t*)src + i);
     }
 }
-#pragma optimize("", on)
 
 int strlen(const char* string)
 {
-    for (uint32_t i = 0; i < 0x200000; i++) if (!string[i]) return i - 1;
+    for (uint32_t i = 0; i < 0x200000; i++) if (!string[i]) return i;
     return 0x200000;
 }
 
 int wstrlen(const wchar_t* string)
 {
-    for (uint32_t i = 0; i < 0x200000; i++) if (!string[i]) return i - 1;
+    for (uint32_t i = 0; i < 0x200000; i++) if (!string[i]) return i;
     return 0x200000;
 }
+#pragma optimize("", on)
 
 #define ZeroMem(dst, len) memset(dst, 0, len)
 #define CopyMem(dst, src, len) memcpy(dst, src, len)
@@ -166,15 +164,6 @@ UINTN GetDevicePathSize(EFI_DEVICE_PATH_PROTOCOL* DevPath)
     EFI_DEVICE_PATH_PROTOCOL* Node = DevPath;
     while (!(Node->Type == END_DEVICE_PATH_TYPE && Node->SubType == END_ENTIRE_DEVICE_PATH_SUBTYPE))
     {
-        /*
-        sldbgprint(L"GetDevicePathSize(): Length: ", 1, Node->Length)
-        sldbgprint_split(L", Path: [", (wchar_t*)(Node + 1));
-        sldbgprint_split(L"], [", (wchar_t*)(Node + 1) + 1);
-        sldbgprint_split(L"], [", (wchar_t*)(Node + 1) + 2);
-        sldbgprint_split(L"], [", (wchar_t*)(Node + 1) + 3);
-        sldbgprint_split(L"], [", (wchar_t*)(Node + 1) + 4);
-        sldbgprint_split(L"], [", (wchar_t*)(Node + 1) + 5, 0, 0);
-        dbgprint(L"]", 0, 0);*/
         Node = (EFI_DEVICE_PATH_PROTOCOL*)((UINT8*)Node + Node->Length);
     }
     // return total path nodes region for full path length of this device
@@ -226,20 +215,15 @@ EFI_DEVICE_PATH_PROTOCOL* FileDevicePath(EFI_HANDLE DeviceHandle, CHAR16* FileNa
     FileNodeSize = sizeof(EFI_DEVICE_PATH_PROTOCOL) + FileNameSize;
     TotalSize = DevicePathSize + FileNodeSize + sizeof(EFI_DEVICE_PATH_PROTOCOL);
     alloc(TotalSize, &FullPath);
-    dbgprint(L"FileDevicePath(): DEBUG 1: ", 5, DevicePathSize, FileNameSize, FileNodeSize, TotalSize, Status);
 
     // clear region for write & write device path first to be appended to by the file path nodes
     ZeroMem(FullPath, TotalSize);
     CopyMem(FullPath, DevicePath, DevicePathSize);
 
-    dbgprint(L"FileDevicePath(): DEBUG 2: ", 1, FullPath);
-
     FileNode = (EFI_DEVICE_PATH_PROTOCOL*)((UINT8*)FullPath + DevicePathSize);
     FileNode->Type = MEDIA_DEVICE_PATH;       // 0x04
     FileNode->SubType = MEDIA_FILEPATH_DP;        // 0x04
     FileNode->Length = (uint16_t)FileNodeSize;
-
-    dbgprint(L"FileDevicePath(): DEBUG 3: ", 1, FileNode);
 
     // Copy the filename string immediately after the node header
     CopyMem(
@@ -247,8 +231,6 @@ EFI_DEVICE_PATH_PROTOCOL* FileDevicePath(EFI_HANDLE DeviceHandle, CHAR16* FileNa
         FileName,
         FileNameSize
     );
-
-    dbgprint(L"FileDevicePath(): DEBUG 4", 0, 0);
 
     // append end node to the file path
     EndNode = (EFI_DEVICE_PATH_PROTOCOL*)((UINT8*)FileNode + FileNodeSize);
