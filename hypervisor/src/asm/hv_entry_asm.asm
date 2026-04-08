@@ -1,5 +1,6 @@
 .data
-
+; Hypervisor Operations Physical Address
+extern HvOpPhysAddr : QWORD
 extern VirtCore : QWORD
 VirtCore proto C
 
