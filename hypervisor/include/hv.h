@@ -5,19 +5,28 @@ typedef signed short wchar_t;
 
 #define HYPERVISOR_STATUS_OK 0ull
 
-// these base from the 4KB aligned page after the end of the hypervisors image
-#define HYPERVISOR_PHYSICAL_OFFSET_VMXON_REGIONS 0
+// these base from the 4KB aligned physical page after the end of the hypervisors image
+#define HYPERVISOR_PHYSICAL_OFFSET_VMXON_REGIONS (0)
+#define HYPERVISOR_PHYSICAL_OFFSET_VMCS_REGIONS (0x20000ull)
+#define HYPERVISOR_PHYSICAL_OFFSET_CR3_REGIONS (0x40000ull)
+#define HYPERVISOR_PHYSICAL_OFFSET_MSR_REGIONS (0x290000ull)
+#define HYPERVISOR_PHYSICAL_OFFSET_EPT_REGIONS (0x294000ull)
+#define HYPERVISOR_PHYSICAL_OFFSET_GENERIC_REGIONS (0x794000ull)
+#define HYPERVISOR_PHYSICAL_OFFSET_TRANSFER_REGIONS (0x894000ull)
+#define HYPERVISOR_PHYSICAL_MEMORY_SIZE (0x914000ull)
 
 /* for host state CR3 */
 #define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_HV_EXE (0xFFFF800000000000ull)
 #define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_EPT (0xFFFF800000100000ull)
-#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_HLAT (0xFFFF800000100000ull)
+#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_MSR (0xFFFF800000350000ull)
+#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_GENERIC (0xFFFF800000354000ull)
+#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_TRANSFER (0xFFFF800000454000ull)
 
-/*
-* [0000] a ref to CR3
-* [1000] a ref to the control PDPT (512)
-* [2000] a ref to the control PD (512)
-* [3000] a ref to the control PT (0)
+/* CR3 control region, we use this to map pages to our CR3
+* [4000] a ref to CR3
+* [5000] a ref to the control PDPT (512)
+* [6000] a ref to the control PD (512)
+* [7000] a ref to the control PT (0)
 */
 #define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_CR3 (0xFFFFFFFFFFE00000ull)
 

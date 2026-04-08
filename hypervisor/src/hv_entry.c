@@ -13,7 +13,7 @@ void VirtCore()
 
 }
 
-HYPERVISOR_STATUS HvEntry(uint64_t ImageSizeAligned4Kb, void* this, EFI_TEXT_STRING dbgprint, printptrs_t printptrs)
+HYPERVISOR_STATUS HvEntry(void* ImagePhysicalAddress, uint64_t ImageSize, void* this, EFI_TEXT_STRING dbgprint, printptrs_t printptrs)
 {
 	dbgprint(this, L"HvEntry(): Entered routine");
 
