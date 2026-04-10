@@ -54,6 +54,8 @@ EFI_STATUS ChainLoadBootloader(EFI_HANDLE ImageHandle, EFI_HANDLE DeviceHandle)
     return Status; // Only reached if StartImage fails
 }
 
+
+
 EFI_STATUS ExitBootServices(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable)
 {
     EFI_STATUS Status;

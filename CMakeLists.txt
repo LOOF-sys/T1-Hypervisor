@@ -29,6 +29,7 @@ add_library(hypervisor MODULE
 set_target_properties(hypervisor PROPERTIES
     PREFIX ""
     OUTPUT_NAME "hypervisor"
+    SUFFIX ""
 )
 
 target_include_directories(hypervisor SYSTEM PRIVATE

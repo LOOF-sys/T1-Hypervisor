@@ -7,6 +7,7 @@
 #include <efi/protocol/efi-dp2tp.h>
 
 extern EFI_SYSTEM_TABLE* EfiSystemTable;
+extern EFI_HANDLE* BootloaderImageHandle;
 extern EFI_GUID gEfiLoadedImageProtocolGuid;
 extern EFI_GUID gEfiDriverBindingProtocolGuid;
 extern EFI_GUID gEfiSimpleFileSystemProtocolGuid;
@@ -30,7 +31,8 @@ void StallSystem();
 #define dbgprint_split(s1, s2) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s1); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s2); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, L"\r\n")
 #define sldbgprint(i, c, ...) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, i); printptrs(c, __VA_ARGS__);
 #define sldbgprint_split(s1, s2) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s1); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s2);
-#define alloc(size, pointer) EfiSystemTable->BootServices->AllocatePool(AllocateAnyPages, size, pointer)
+#define hypervisor_error() StallSystem()
+#define alloc(size, pointer) EfiSystemTable->BootServices->AllocatePool(EfiBootServicesData, size, pointer)
 #define free(ptr) EfiSystemTable->BootServices->FreePool(ptr)
 
 // sets up global ref to system table and image handle
@@ -50,3 +52,109 @@ VOID SetDevicePathNodeLength(EFI_DEVICE_PATH_PROTOCOL* Node, UINTN Length);
 // Caller is responsible for freeing the returned buffer with gBS->FreePool()
 //
 EFI_DEVICE_PATH_PROTOCOL* FileDevicePath(EFI_HANDLE DeviceHandle, CHAR16* FileName);
+
+/*
+* maps hypervisor to uefi physical memory & virtualizes system
+*/
+EFI_STATUS LaunchHypervisor();
+
+#pragma pack(push, 1)
+
+typedef struct _DOS_HEADER
+{
+	uint16_t Signature;
+	uint16_t Reserved1;
+	uint32_t Reserved2;
+	uint64_t Reserved3;
+	uint32_t Reserved4;
+	uint32_t offset2pe;
+} DOS_HEADER;
+
+typedef struct _OPTIONAL_HEADER
+{
+	uint32_t Signature;
+	uint16_t Machine;
+	uint16_t NumberOfSections;
+	uint32_t TimeDateStamp;
+	uint32_t PointerToSymbolTable;
+	uint32_t NumberOfSymbolTable;
+	uint16_t SizeOfOptionalHeader;
+	uint16_t Characteristics;
+	uint16_t Magic;
+	uint8_t MajorLinkerVersion;
+	uint8_t MinorLinkerVersion;
+	uint32_t SizeOfCode;
+	uint32_t SizeOfInitializedData;
+	uint32_t SizeOfUninitializedData;
+	uint32_t AddressOfEntryPoint; // RVA
+	uint32_t BaseOfCode;
+	uint32_t BaseOfData;
+	uint32_t ImageBase;
+	uint32_t SectionAlignment;
+	uint32_t FileAlignment;
+	uint16_t MajorOpSysVersion;
+	uint16_t MinorOpSysVersion;
+	uint16_t MajorImageVersion;
+	uint16_t MinorImageVersion;
+	uint16_t MajorSubsystemVersion;
+	uint16_t MinorSubsystemVersion;
+	uint32_t Windows32VersionValue; // filled with zeros
+	uint32_t SizeOfImage;
+	uint32_t SizeOfHeaders;
+	uint32_t CheckSum; // images not checked
+	uint16_t Subsystem;
+	uint16_t DllCharacteristics;
+	uint32_t SizeOfStackReserve;
+	uint32_t SizeOfStackCommit;
+	uint32_t SizeOfHeapReserve;
+	uint32_t SizeOfHeapCommit;
+	uint32_t LoaderFlags; // filled with zeros
+	uint32_t NumberOfRvaAndSizes;
+	uint32_t ExportTable; // RVA
+	uint32_t SizeOfExportTable;
+	uint32_t ImportTable; // RVA
+	uint32_t SizeOfImportTable;
+	uint32_t ResourceTable;  // RVA
+	uint32_t SizeOfResourceTable;
+	uint32_t ExceptionTable; // RVA
+	uint32_t SizeOfExceptionTable;
+	uint32_t CertificateTable; // RVA
+	uint32_t SizeOfCertificateTable;
+	uint32_t BaseRelocationTable; // RVA
+	uint32_t SizeOfBaseRelocationTable;
+	uint32_t Debug; // RVA
+	uint32_t SizeOfDebug;
+	uint32_t ArchitectureData; // RVA
+	uint32_t SizeOfArchitectureData;
+	uint32_t GlobalPtr; // RVA
+	uint32_t Reserved1; // zeros
+	uint32_t TLSTable; // RVA
+	uint32_t SizeOfTLSTable;
+	uint32_t LoadConfigTable; // RVA
+	uint32_t SizeOfLoadConfigTable;
+	uint32_t BoundImport; // RVA
+	uint32_t SizeOfBoundImport;
+	uint32_t ImportAddressTable; // RVA
+	uint32_t SizeOfImportAddressTable;
+	uint32_t DelayImportDescriptor; // RVA
+	uint32_t SizeOfDelayImportDescriptor;
+	uint32_t CLRRuntimeHeader; // RVA
+	uint32_t SizeOfCLRRuntimeHeader;
+	uint64_t Reserved2;
+} OPTIONAL_HEADER;
+
+typedef struct _PE_SECTION
+{
+	uint64_t Name;
+	uint32_t VirtualSize;
+	uint32_t VirtualAddress; // RVA
+	uint32_t SizeOfRawData;
+	uint32_t PointerToRawData;
+	uint32_t PointerToRelocations;
+	uint32_t PointerToLinenumbers;
+	uint16_t NumberOfRelocations;
+	uint16_t NumberOfLinenumbers;
+	uint32_t Characteristics;
+};
+
+#pragma pack(pop, 1)
