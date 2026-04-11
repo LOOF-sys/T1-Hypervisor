@@ -69,7 +69,6 @@ pml4:
 		and rdx, 01FFh
 		lea rdx, [rax+rdx*8]
 		mov rdx, [rdx]
-		shr rdx, 12
 		and rdx, rbp ; physical address
 		mov rax, rdx
 		sub rbx, 9
@@ -93,7 +92,6 @@ pml4:
 		and r11, 080h
 		jnz pt_large_page
 
-		shr rbx, 12
 		and rbx, rbp
 		mov r12, rbx
 		fill_current_pt:
