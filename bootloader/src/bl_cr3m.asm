@@ -38,17 +38,18 @@ map_phys_mem_2cr3 proc
 	jmp rax ; physical address mode
 map_phys_mem_2cr3 endp
 
+; rework everythingh
+
 ; maps a specified physical address with no virtual address to cr3 by specifying a specific virtual address to map to
 ; this operates in a "dangerous" unstable physical address mode due to the crash risk involved with nmi or smi delivery
 phys_addr_mode_cr3mapper_shellcode proc ; rax, rcx, rdx, r8, r9, r10
-	lea rsp, [r10+0x500] ; center of rsp page
+	lea rsp, [r9+0x500] ; center of rsp page
 
 	; store for ref
 	push rax
 	push rcx
 	push rdx
 	push r8
-	push r9
 	push r10
 
 	; iterate cr3 and map
@@ -59,7 +60,9 @@ pml4:
 	mov rdi, rdx
 	mov rbx, 39
 	mov rcx, 2
-	mov rbp, 0FFFFFFFFFFFFh ; 2^48 - 1
+	mov rbp, 0FFFFFFFFF000h ; 2^48 - 1
+	mov rsi, 0FFFFFFFFFFFFFFFFh
+	shl rsi, 21
 
 	find_pd_pml4:
 		shr rdx, rbx
@@ -92,39 +95,51 @@ pml4:
 
 		shr rbx, 12
 		and rbx, rbp
+		mov r12, rbx
 		fill_current_pt:
 			mov rdi, 0Bh
-			mov r9, r8
-			shl r9, 12
-			or rdi, r9
+			mov r11, r8
+			and r11, rbp
+			or rdi, r11
 			lea rbx, [rbx+rcx*8]
 			mov [rbx], rdi ; load PT->entry
 			dec r10
 			jnz fcpt_sc
 			jmp exit
 			fcpt_sc:
-				inc rcx
 				add r8, 01000h
+				mov rbx, r12
+				inc rcx
 				cmp rcx, 512
 				jnz fill_current_pt
 		inc rdx
 		xor rcx, rcx
 		jmp fill_pts_pml4
 
-		pt_large_page:
-
+		pt_large_page: ; can repurpose rcx here because a 2MB page will not use a PT index
+			mov rcx, 0FFE00000001FFFFFh
+			and rbx, rcx
+			mov rcx, r8
+			and rcx, rsi
+			or rbx, rcx ; set address to ours
+			lea r11, [rax+rdx*8]
+			mov [r11], rbx
+			cmp r10, 512
+			jbe exit ; 512 >= r10
+			sub r10, 512
+			add r8, 0200000h
 		jmp fill_pts_pml4
 	exit:
 	pop rax
 	pop rcx
 	pop rdx
 	pop r8
-	pop r9
 	pop r10
-	mov rsp, r10
+	mov rsp, r9
 	mov rax, cr0
-	; fionish
-	jmp r8
+	or rax, 080000000h
+	mov cr0, rax
+	jmp r8 ; return va
 phys_addr_mode_cr3mapper_shellcode endp
 
 ; memcpy(dst, src, len)
