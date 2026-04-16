@@ -2,18 +2,14 @@
 
 #define HYPERVISOR_PHYSICAL_MEMORY_SIZE (0x1D1000ull)
 
-int map_executable(void* BaseAddress, uint8_t* file_data)
+int map_executable_and_enter(void* BaseAddress, uint8_t* file_data)
 {
     dbgprint(L"map_executable(): entered routine with hv base & image file: ", 2, BaseAddress, file_data);
     hypervisor_error();
 }
 
-void return_to_efi()
-{
-
-}
-
-void map_phys_mem_2cr3(void* va_target, void* va_return, void* pmva_code_base, void* pmpa_need_mapped, void* pmpa_code_base, void* pmpa_rsp, uint64_t pmpc_need_mapped);
+void manual_map_phys_mem_2cr3(void* va_target, void* va_return, void* pmva_code_base, void* pmpa_need_mapped, void* pmpa_code_base, void* pmpa_rsp, uint64_t pmpc_need_mapped);
+void map_phys_mem_2cr3(void* va_target, void* pmpa_need_mapped, uint64_t pmpc_need_mapped);
 EFI_STATUS LaunchHypervisor()
 {
     EFI_STATUS Status;
@@ -119,7 +115,7 @@ EFI_STATUS LaunchHypervisor()
         return Status;
     }
 
-    /* VIRTUAL MEMORY "HIJACKING" THEORY
+    /* VIRTUAL MEMORY "HIJACKING" THEORY (deprecated method)
     * These allocation will provide 3 physical pages used for our physical address mode shellcode to use as 1. code, 2 RSP, a crash risk is high during this phase
     * however this is required for efficient hypervisor operation, we will enter physical address mode with 6 parameters, rax:(Code physical address (current)), rcx:("target" current VA),
     * rdx:(Hypervisor Operations Physical Base Address), r8:(Virtual Address of our return routine), r9:(physical address of a page for RSP in phys addr mode),
@@ -129,54 +125,20 @@ EFI_STATUS LaunchHypervisor()
     * therefore once boot services is exited this partition will be deleted using the descriptors, meaning the old phys addr's will be "freed", not the hypervisor allocation meaning not cr3 contents
     * the phys addr mode shellcode will then exit to real mode and jump to [r8] virtual addr to return to this efi application where the hypervisor will be loaded and control will resume
     */
-    void* physical_memory_code_base;
-    void* physical_memory_rsp;
     void* target;
     alloc(size_of_hv_op, &target);
-    alloc(0x1000, &physical_memory_code_base);
-    alloc(0x1000, &physical_memory_rsp);
+    target = (void*)((uint64_t)target & (~0xFFFull));
+    *(uint64_t*)target = 0x123456;
 
-    UINTN MemoryMapSize = 0;
-    UINTN MapKey = 0;
-    UINTN DescriptorSize = 0;
-    UINTN DescriptorVersion = 0;
-    EFI_MEMORY_DESCRIPTOR* MemoryDescriptors;
-    // get the memory map size
-    EfiSystemTable->BootServices->GetMemoryMap(
-        &MemoryMapSize,
-        MemoryDescriptors,
-        &MapKey,
-        &DescriptorSize,
-        &DescriptorVersion
-    );
-    
-    // create region for mem descriptors
-    alloc(MemoryMapSize, &MemoryDescriptors);
+    dbgprint(L"HypervisoprLaunch(): size: ", 1, size_of_hv_op / 0x1000);
 
-    // get the memory map because the previous call we obtained the memory map size
-    Status = EfiSystemTable->BootServices->GetMemoryMap(
-        &MemoryMapSize,
-        MemoryDescriptors,
-        &MapKey,
-        &DescriptorSize,
-        &DescriptorVersion
-    );
-    if (EFI_ERROR(Status))
+    map_phys_mem_2cr3(target, hv_pa, size_of_hv_op / 0x1000);
+    if (*(uint64_t*)target == 0x123456)
     {
-        dbgprint(L"LaunchHypervisor(): failed to obtain mwm map with code: ", 1, Status);
+        dbgprint(L"HypervisorLaunch(): page swap failed", 0, 0);
         hypervisor_error();
-        return Status;
     }
-
-    void* pm_physical_address_code_base = 0;
-    void* pm_physical_address_rsp = 0;
-
-    for (uint32_t i = 0; i < (MemoryMapSize / DescriptorSize); i++)
-    {
-        if (MemoryDescriptors[i].VirtualStart == physical_memory_code_base) pm_physical_address_code_base = MemoryDescriptors[i].PhysicalStart;
-        if (MemoryDescriptors[i].VirtualStart == physical_memory_rsp) pm_physical_address_rsp = MemoryDescriptors[i].PhysicalStart;
-        if (pm_physical_address_code_base && pm_physical_address_rsp) break;
-    }
-
-    map_phys_mem_2cr3(target, return_to_efi, physical_memory_code_base, hv_pa, pm_physical_address_code_base, pm_physical_address_rsp, size_of_hv_op / 0x1000);
+    dbgprint(L"HypervisorLaunch(): successfully remapped pages: ", target, hv_pa);
+    hypervisor_error();
+    ExitBootServices(BootloaderImageHandle, EfiSystemTable);
 }

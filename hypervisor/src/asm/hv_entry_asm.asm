@@ -1,7 +1,7 @@
 .data
 ; Hypervisor Operations Physical Address
 extern HvOpPhysAddr : QWORD
-extern VirtCore : QWORD
+; extern VirtCore : QWORD
 VirtCore proto C
 
 .code
@@ -99,3 +99,5 @@ exit:
 	popaq
 	iret
 idt_entry_0xef endp
+
+end

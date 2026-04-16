@@ -35,9 +35,9 @@ EFI_STATUS EfiEntry(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable)
     dbgprint(L"EfiEntry(): EFI Handle: ", 1, ImageHandle);
 
     LaunchHypervisor();
-    ExitBootServices(ImageHandle, SystemTable);
 
-    dbgprint(L"EfiEntry(): Failed to exit boot services, system stalled", 0, 0);
+    // this should never be reached
+    dbgprint(L"EfiEntry(): hypervisor_error() expired", 0, 0);
     StallSystem();
     return EFI_SUCCESS;
 }

@@ -1,4 +1,10 @@
 ; CR3 MAPPER
+.data
+asm_notify proto C
+
+import MACRO
+	
+ENDM
 .code
 
 ; rcx: target virtual address
@@ -8,7 +14,7 @@
 ; [rsp+32]: physical address of code base
 ; [rsp+40] physical address of rsp
 ; [rsp+48] physical pages to map to virtual
-map_phys_mem_2cr3 proc
+manual_map_phys_mem_2cr3 proc
 	; store for memcpy
 	push rcx
 	push rdx
@@ -16,7 +22,7 @@ map_phys_mem_2cr3 proc
 
 	; set code base to phys_addr_mode_cr3mapper_shellcode contents & other routines it uses past it
 	mov rcx, r8
-	lea rdx, [phys_addr_mode_cr3mapper_shellcode]
+	lea rdx, [hybrid_mode_cr3mapper_shellcode]
 	mov r8, 01000h
 	call memcpy_cr3m
 
@@ -36,14 +42,34 @@ map_phys_mem_2cr3 proc
 	and r11, r12
 	mov cr0, r11
 	jmp rax ; physical address mode
+manual_map_phys_mem_2cr3 endp
+
+; rcx: target virtual address
+; rdx: physical address of need mapped mem
+; r8: physical pages to map to virtual
+map_phys_mem_2cr3 proc
+	xor rax, rax
+	mov r10, r8
+	xor r8, r8
+	xor r9, r9
+	jmp hybrid_mode_cr3mapper_shellcode
 map_phys_mem_2cr3 endp
 
-; rework everythingh
-
 ; maps a specified physical address with no virtual address to cr3 by specifying a specific virtual address to map to
-; this operates in a "dangerous" unstable physical address mode due to the crash risk involved with nmi or smi delivery
-phys_addr_mode_cr3mapper_shellcode proc ; rax, rcx, rdx, r8, r9, r10
-	lea rsp, [r9+0x500] ; center of rsp page
+; this operates in either physical addr mode or protected mode & works only if cr3 is identity mapped to virtual
+hybrid_mode_cr3mapper_shellcode proc ; rax, rcx, rdx, r8, r9, r10
+	mov r15, cr0
+	mov r14, 080000000h
+	and r15, r14
+	shr r15, 31
+
+	; check for protected mode
+	test r15, r15
+	jnz pm_set_stack_skip
+
+	lea rsp, [r9+0500h] ; center of rsp page
+
+	pm_set_stack_skip:
 
 	; store for ref
 	push rax
@@ -58,21 +84,21 @@ pml4:
 	mov r8, rdx ; load hypervisor base address
 	mov rdx, rcx ; load target va
 	mov rdi, rdx
-	mov rbx, 39
-	mov rcx, 2
+	mov rcx, 39
+	mov rbx, 2
 	mov rbp, 0FFFFFFFFF000h ; 2^48 - 1
 	mov rsi, 0FFFFFFFFFFFFFFFFh
 	shl rsi, 21
 
 	find_pd_pml4:
-		shr rdx, rbx
+		shr rdx, cl
 		and rdx, 01FFh
 		lea rdx, [rax+rdx*8]
 		mov rdx, [rdx]
 		and rdx, rbp ; physical address
 		mov rax, rdx
-		sub rbx, 9
-		dec rcx
+		sub rcx, 9
+		dec rbx
 		mov rdx, rdi
 		jnz find_pd_pml4
 
@@ -105,6 +131,7 @@ pml4:
 			jnz fcpt_sc
 			jmp exit
 			fcpt_sc:
+				;_OUTPUT_DEBUG_
 				add r8, 01000h
 				mov rbx, r12
 				inc rcx
@@ -126,19 +153,50 @@ pml4:
 			jbe exit ; 512 >= r10
 			sub r10, 512
 			add r8, 0200000h
-		jmp fill_pts_pml4
+			jmp fill_pts_pml4
 	exit:
 	pop rax
 	pop rcx
 	pop rdx
 	pop r8
 	pop r10
+
+	; check for protected mode
+	test r15, r15
+	jnz protected_mode_call
+
 	mov rsp, r9
 	mov rax, cr0
-	or rax, 080000000h
+	mov rbx, 080000000h
+	or rax, rbx
 	mov cr0, rax
 	jmp r8 ; return va
-phys_addr_mode_cr3mapper_shellcode endp
+
+	protected_mode_call:
+	ret
+hybrid_mode_cr3mapper_shellcode endp
+
+send_info_2console proc
+	
+send_info_2console endp
+
+send_rip_2console proc
+	test r15, r15 ; should always indicate protected mode or real address mode
+	jz _no_debug
+
+	push rcx
+	push rdx
+	sub rsp, 32
+	mov rcx, [rsp+48] ; ret address
+	mov rdx, qword ptr [rcx]
+	call asm_notify
+	add rsp, 32
+	pop rdx
+	pop rcx
+
+	_no_debug:
+	ret
+send_rip_2console endp
 
 ; memcpy(dst, src, len)
 memcpy_cr3m proc
@@ -153,3 +211,5 @@ memcpy_cr3m endp
 idt_handler proc ; interrupts will be ignored, exceptions will crash so no errors in this
 	iret
 idt_handler endp
+
+end

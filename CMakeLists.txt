@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 4.2)
+enable_language(ASM_MASM)
 
 # Bootloader
 add_library(cdboot MODULE
@@ -7,6 +8,7 @@ add_library(cdboot MODULE
     bootloader/src/bl_utils.c
     bootloader/src/bl_virtualize.c
     bootloader/src/bl_spoofer.c
+    bootloader/src/bl_cr3m.asm
 )
 
 set_target_properties(cdboot PROPERTIES
