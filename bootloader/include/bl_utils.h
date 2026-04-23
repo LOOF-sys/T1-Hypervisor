@@ -61,14 +61,26 @@ EFI_STATUS LaunchHypervisor();
 
 #pragma pack(push, 1)
 
-typedef struct _DOS_HEADER
-{
-	uint16_t Signature;
-	uint16_t Reserved1;
-	uint32_t Reserved2;
-	uint64_t Reserved3;
-	uint32_t Reserved4;
-	uint32_t offset2pe;
+typedef struct _DOS_HEADER {
+	uint16_t e_magic; // Magic number
+	uint16_t e_cblp; // Bytes on last page of file
+	uint16_t e_cp; // Pages in file
+	uint16_t e_crlc; // Relocations
+	uint16_t e_cparhdr; // Size of header in paragraphs
+	uint16_t e_minalloc; // Minimum extra paragraphs needed
+	uint16_t e_maxalloc; // Maximum extra paragraphs needed
+	uint16_t e_ss; // Initial (relative) SS value
+	uint16_t e_sp; // Initial SP value
+	uint16_t e_csum; // Checksum
+	uint16_t e_ip; // Initial IP value
+	uint16_t e_cs; // Initial (relative) CS value
+	uint16_t e_lfarlc; // File address of relocation table
+	uint16_t e_ovno; // Overlay number
+	uint16_t e_res[4]; // Reserved words
+	uint16_t e_oemid; // OEM identifier (for e_oeminfo)
+	uint16_t e_oeminfo; // OEM information; e_oemid specific
+	uint16_t e_res2[10]; // Reserved words
+	uint32_t e_lfanew; // File address of new exe header
 } DOS_HEADER;
 
 typedef struct _OPTIONAL_HEADER
@@ -79,7 +91,7 @@ typedef struct _OPTIONAL_HEADER
 	uint32_t TimeDateStamp;
 	uint32_t PointerToSymbolTable;
 	uint32_t NumberOfSymbolTable;
-	uint16_t SizeOfOptionalHeader;
+	uint16_t OffsetFromMagic2EOOptHeader;
 	uint16_t Characteristics;
 	uint16_t Magic;
 	uint8_t MajorLinkerVersion;
@@ -156,6 +168,6 @@ typedef struct _PE_SECTION
 	uint16_t NumberOfRelocations;
 	uint16_t NumberOfLinenumbers;
 	uint32_t Characteristics;
-};
+} PE_SECTION;
 
 #pragma pack(pop, 1)

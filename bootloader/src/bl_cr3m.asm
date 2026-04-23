@@ -99,7 +99,7 @@ change_page_protection proc
 	inc rdx
 	no_zero:
 	add_1:
-
+	
 	xor r11, r11
 	mov r10, rdx
 	cmp r10, 512

@@ -2,10 +2,22 @@
 
 #define HYPERVISOR_PHYSICAL_MEMORY_SIZE (0x1D1000ull)
 
-int map_executable_and_enter(void* BaseAddress, uint8_t* file_data)
+typedef (*HvEntry_t)(void* ImagePhysicalAddress, uint64_t ImageSize, void* this, EFI_TEXT_STRING dbgprint, void* printptrs);
+
+int map_executable_and_enter(uint8_t* BaseAddress, uint8_t* file_data, uint32_t file_data_len)
 {
-    dbgprint(L"map_executable(): entered routine with hv base & image file: ", 2, BaseAddress, (void*)file_data, 0);
-    hypervisor_error();
+    dbgprint(L"map_executable(): entered routine with hv base & image file: ", 2, BaseAddress, (void*)file_data);
+    dbgprint(L"map_executable(): opt header dbg: ", 2, ((DOS_HEADER*)file_data)->e_lfanew, ((DOS_HEADER*)file_data)->e_lfanew + file_data);
+
+    OPTIONAL_HEADER* OptionalHeader = file_data + ((DOS_HEADER*)file_data)->e_lfanew;
+    memcpy(BaseAddress, file_data, 0x400);
+    PE_SECTION* Section = ((uint64_t)&OptionalHeader->Magic + OptionalHeader->OffsetFromMagic2EOOptHeader);
+    for (uint8_t i = 0; i < OptionalHeader->NumberOfSections; i++, Section++) memcpy(BaseAddress + Section->VirtualAddress, file_data + Section->PointerToRawData, Section->SizeOfRawData);
+    HvEntry_t HvEntry = (HvEntry_t)(BaseAddress + OptionalHeader->AddressOfEntryPoint);
+    HvEntry(BaseAddress, OptionalHeader->SizeOfImage, EfiSystemTable->ConOut, EfiSystemTable->ConOut->OutputString, printptrs);
+    dbgprint(L"map_executable(): finished hypervisor code", 0, 0);
+    StallSystem();
+    // done, returns to main
 }
 
 void change_page_protection(void* virtual_addr, uint64_t page_count, uint64_t protection);
@@ -90,11 +102,12 @@ EFI_STATUS LaunchHypervisor()
     }
 
     uint8_t* HypervisorImage;
-    alloc(HypervisorInfo->Size, &HypervisorImage);
+    alloc(HypervisorInfo->FileSize, &HypervisorImage);
+    memset(HypervisorImage, 0x33, HypervisorInfo->FileSize); // error check
 
     Status = Hypervisor->Read(
         Hypervisor,
-        &HypervisorInfo->Size,
+        &HypervisorInfo->FileSize,
         HypervisorImage
     );
     if (EFI_ERROR(Status))
@@ -104,9 +117,11 @@ EFI_STATUS LaunchHypervisor()
         return Status;
     }
 
+    dbgprint(L"LaunchHypervisor(): hypervisor file size: ", 1, HypervisorInfo->FileSize);
+
     DOS_HEADER* DosHeader = HypervisorImage;
-    OPTIONAL_HEADER* OptionalHeader = (HypervisorImage + DosHeader->offset2pe);
-    uint64_t size_of_hv_op = (((OptionalHeader->SizeOfCode + 0x1000) + HYPERVISOR_PHYSICAL_MEMORY_SIZE) & (~0xFFFull));
+    OPTIONAL_HEADER* OptionalHeader = (HypervisorImage + DosHeader->e_lfanew);
+    uint64_t size_of_hv_op = (((OptionalHeader->SizeOfImage + 0x1000) + HYPERVISOR_PHYSICAL_MEMORY_SIZE) & (~0xFFFull));
     EFI_PHYSICAL_ADDRESS hv_physical_base;
     Status = EfiSystemTable->BootServices->AllocatePages(AllocateAnyPages, EfiRuntimeServicesData, size_of_hv_op / 0x1000, &hv_physical_base);
     if (EFI_ERROR(Status))
@@ -115,15 +130,11 @@ EFI_STATUS LaunchHypervisor()
         hypervisor_error();
         return Status;
     }
-    dbgprint(L"LaunchHypervisor(): Allocated physical memory: ", 1, hv_physical_base);
+    dbgprint(L"LaunchHypervisor(): Allocated physical memory: ", 2, hv_physical_base, size_of_hv_op);
 
     *(uint64_t*)hv_physical_base = 0x1234;
-    if (*(uint64_t*)hv_physical_base == 0x1234)
-    {
-        dbgprint(L"LaunchHypervisor(): hypervisor is identity mapped", 0, 0);
-        *(uint64_t*)hv_physical_base = 0;
-    }
-
+    if (*(uint64_t*)hv_physical_base == 0x1234) dbgprint(L"LaunchHypervisor(): Hypervisor is identity mapped", 0, 0);
+    memset(hv_physical_base, 0, size_of_hv_op);
     change_page_protection(hv_physical_base, size_of_hv_op / 0x1000, 3);
-    map_executable_and_enter(hv_physical_base, HypervisorImage);
+    map_executable_and_enter(hv_physical_base, HypervisorImage, HypervisorInfo->FileSize);
 }

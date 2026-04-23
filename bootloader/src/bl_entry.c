@@ -36,8 +36,7 @@ EFI_STATUS EfiEntry(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE* SystemTable)
 
     LaunchHypervisor();
 
-    // this should never be reached
-    dbgprint(L"EfiEntry(): hypervisor_error() expired", 0, 0);
-    StallSystem();
+    dbgprint(L"EfiEntry(): Hypervisor has been launched", 0, 0);
+    ExitBootServices(ImageHandle, SystemTable);
     return EFI_SUCCESS;
 }
