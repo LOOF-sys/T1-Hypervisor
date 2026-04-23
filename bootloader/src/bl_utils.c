@@ -124,9 +124,9 @@ void printptrs(uint16_t count, ...)
 #define sldbgprint_split(s1, s2) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s1); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s2);
 
 #pragma optimize("", off)
-void asm_notify(void* rip, void* instr_data)
+void asm_notify(void* d1, void* d2, void* d3, void* d4, void* d5, void* d6, void* d7, void* d8, void* d9, void* d10, void* d11, void* d12, void* d13, void* d14, void* d15)
 {
-    dbgprint(L"Assembly notification has been issued: ", 2, rip, instr_data);
+    dbgprint(L"Assembly notification has been issued: ", 15, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15);
 }
 
 void memset(void* address, uint8_t value, uint64_t length)

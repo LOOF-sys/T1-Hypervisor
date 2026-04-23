@@ -27,7 +27,6 @@ int strlen(const char* string);
 int wstrlen(const wchar_t* string);
 void printptrs(uint16_t count, ...);
 void StallSystem();
-void asm_notify();
 #define dbgprint(i, c, ...) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, i); printptrs(c, __VA_ARGS__); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, L"\r\n")
 #define dbgprint_split(s1, s2) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s1); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, s2); EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, L"\r\n")
 #define sldbgprint(i, c, ...) EfiSystemTable->ConOut->OutputString(EfiSystemTable->ConOut, i); printptrs(c, __VA_ARGS__);

@@ -3,9 +3,144 @@
 asm_notify proto C
 
 import MACRO
-	
+	call send_info_2console
 ENDM
+
+pushaq MACRO
+    push rax
+    push rcx
+    push rdx
+    push rbx
+    push rbp
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+ENDM
+
+popaq MACRO
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rbx
+    pop rdx
+    pop rcx
+    pop rax
+ENDM
+
 .code
+
+; rcx: virtual address
+; rdx: page count
+; r8: protection
+change_page_protection proc
+	pushaq
+	recursive_call:
+	mov r15, 0FFFFFFFFFFF000h
+	mov r14, 48 ; pml4
+	mov rbx, 4
+	mov rax, cr4
+	shr rax, 12
+	and rax, 1
+	jz pml4
+	inc rbx
+	add r14, 9
+	pml4:
+
+	; rax = entry
+	mov rax, cr3
+	get_hiearchy_owner:
+		dec rbx
+		sub r14, 9
+		cmp r14, 12
+		jb get_finished
+
+		mov r13, rcx
+		mov r9, rcx
+		mov rcx, r14
+		shr r13, cl
+		mov rcx, r9
+		and r13, 01FFh
+		lea rax, [rax+r13*8]
+		mov rax, [rax]
+		mov r13, rax
+		and rax, r15
+		shr r13, 7
+		and r13, 1
+		jnz get_finished
+		jmp get_hiearchy_owner
+	get_finished:
+
+	cmp rbx, 1
+	je add_1
+	push rax
+	mov rax, rdx
+	xor rdx, rdx
+	mov r10, 512
+	div r10
+	mov rdx, rax
+	pop rax
+	and rdx, rdx
+	jnz no_zero
+	inc rdx
+	no_zero:
+	add_1:
+
+	xor r11, r11
+	mov r10, rdx
+	cmp r10, 512
+	jbe normal
+	inc r11
+	mov r10, 512
+	sub rdx, 512
+	normal:
+
+	change_prot:
+		dec r10
+		lea r14, [rax+r10*8]
+		mov r13, [r14]
+		mov r12, 3
+		not r12
+		or r12, r8
+		and r13, r12
+		mov [r14], r13
+		push rax
+		push rdx
+		mov rax, 01000h
+		xor rdx, rdx
+		mul r10
+		mov r9, rcx
+		add r9, rax
+		invlpg [r9]
+		pop rdx
+		pop rax
+		and r10, r10
+		jz finished
+		jmp change_prot
+	finished:
+
+	and r11, r11
+	jz end_bl
+	add rcx, 0200000h
+	jmp recursive_call
+	end_bl:
+	popaq
+	ret
+change_page_protection endp
 
 ; rcx: target virtual address
 ; rdx: return virtual address
@@ -142,6 +277,11 @@ pml4:
 		jmp fill_pts_pml4
 
 		pt_large_page: ; can repurpose rcx here because a 2MB page will not use a PT index
+			mov rcx, r8
+			mov r12, 01FFFFFh
+			and rcx, r12
+			jnz exit ; unsupported, this is not a 2MB aligned page
+
 			mov rcx, 0FFE00000001FFFFFh
 			and rbx, rcx
 			mov rcx, r8
@@ -177,26 +317,24 @@ pml4:
 hybrid_mode_cr3mapper_shellcode endp
 
 send_info_2console proc
-	
-send_info_2console endp
-
-send_rip_2console proc
-	test r15, r15 ; should always indicate protected mode or real address mode
-	jz _no_debug
-
-	push rcx
-	push rdx
-	sub rsp, 32
-	mov rcx, [rsp+48] ; ret address
-	mov rdx, qword ptr [rcx]
+	pushaq
+	sub rsp, 128
+	mov [rsp+32], rax
+	mov [rsp+40], rbx
+	mov [rsp+48], rdi
+	mov [rsp+56], rsi
+	mov [rsp+64], r9
+	mov [rsp+72], r10
+	mov [rsp+80], r11
+	mov [rsp+88], r12
+	mov [rsp+96], r13
+	mov [rsp+104], r14
+	mov [rsp+112], r15
 	call asm_notify
-	add rsp, 32
-	pop rdx
-	pop rcx
-
-	_no_debug:
+	add rsp, 128
+	popaq
 	ret
-send_rip_2console endp
+send_info_2console endp
 
 ; memcpy(dst, src, len)
 memcpy_cr3m proc

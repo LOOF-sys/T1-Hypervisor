@@ -4,10 +4,11 @@
 
 int map_executable_and_enter(void* BaseAddress, uint8_t* file_data)
 {
-    dbgprint(L"map_executable(): entered routine with hv base & image file: ", 2, BaseAddress, file_data);
+    dbgprint(L"map_executable(): entered routine with hv base & image file: ", 2, BaseAddress, (void*)file_data, 0);
     hypervisor_error();
 }
 
+void change_page_protection(void* virtual_addr, uint64_t page_count, uint64_t protection);
 void manual_map_phys_mem_2cr3(void* va_target, void* va_return, void* pmva_code_base, void* pmpa_need_mapped, void* pmpa_code_base, void* pmpa_rsp, uint64_t pmpc_need_mapped);
 void map_phys_mem_2cr3(void* va_target, void* pmpa_need_mapped, uint64_t pmpc_need_mapped);
 EFI_STATUS LaunchHypervisor()
@@ -106,39 +107,23 @@ EFI_STATUS LaunchHypervisor()
     DOS_HEADER* DosHeader = HypervisorImage;
     OPTIONAL_HEADER* OptionalHeader = (HypervisorImage + DosHeader->offset2pe);
     uint64_t size_of_hv_op = (((OptionalHeader->SizeOfCode + 0x1000) + HYPERVISOR_PHYSICAL_MEMORY_SIZE) & (~0xFFFull));
-    EFI_PHYSICAL_ADDRESS hv_pa;
-    Status = EfiSystemTable->BootServices->AllocatePages(AllocateAnyPages, EfiRuntimeServicesData, size_of_hv_op / 0x1000, &hv_pa);
+    EFI_PHYSICAL_ADDRESS hv_physical_base;
+    Status = EfiSystemTable->BootServices->AllocatePages(AllocateAnyPages, EfiRuntimeServicesData, size_of_hv_op / 0x1000, &hv_physical_base);
     if (EFI_ERROR(Status))
     {
         dbgprint(L"LaunchHypervisor(): failed to allocate required physical pages for the hypervisor, pages & code: ", 3, size_of_hv_op, size_of_hv_op / 0x1000, Status);
         hypervisor_error();
         return Status;
     }
+    dbgprint(L"LaunchHypervisor(): Allocated physical memory: ", 1, hv_physical_base);
 
-    /* VIRTUAL MEMORY "HIJACKING" THEORY (deprecated method)
-    * These allocation will provide 3 physical pages used for our physical address mode shellcode to use as 1. code, 2 RSP, a crash risk is high during this phase
-    * however this is required for efficient hypervisor operation, we will enter physical address mode with 6 parameters, rax:(Code physical address (current)), rcx:("target" current VA),
-    * rdx:(Hypervisor Operations Physical Base Address), r8:(Virtual Address of our return routine), r9:(physical address of a page for RSP in phys addr mode),
-    * r10:(amount of pages hypervisor operations region composes)
-    * The shellcode will setup operation in phys addr mode then will iterate through cr3 and override "target" VA PT entries to directly reference the physical allocation for our hypervisor
-    * this will work because regardless if this virtual address points to the correct physical memory, the descriptors will tell uefi & the os that it uses the former pages it pointed to
-    * therefore once boot services is exited this partition will be deleted using the descriptors, meaning the old phys addr's will be "freed", not the hypervisor allocation meaning not cr3 contents
-    * the phys addr mode shellcode will then exit to real mode and jump to [r8] virtual addr to return to this efi application where the hypervisor will be loaded and control will resume
-    */
-    void* target;
-    alloc(size_of_hv_op, &target);
-    target = (void*)((uint64_t)target & (~0xFFFull));
-    *(uint64_t*)target = 0x123456;
-
-    dbgprint(L"HypervisoprLaunch(): size: ", 1, size_of_hv_op / 0x1000);
-
-    map_phys_mem_2cr3(target, hv_pa, size_of_hv_op / 0x1000);
-    if (*(uint64_t*)target == 0x123456)
+    *(uint64_t*)hv_physical_base = 0x1234;
+    if (*(uint64_t*)hv_physical_base == 0x1234)
     {
-        dbgprint(L"HypervisorLaunch(): page swap failed", 0, 0);
-        hypervisor_error();
+        dbgprint(L"LaunchHypervisor(): hypervisor is identity mapped", 0, 0);
+        *(uint64_t*)hv_physical_base = 0;
     }
-    dbgprint(L"HypervisorLaunch(): successfully remapped pages: ", target, hv_pa);
-    hypervisor_error();
-    ExitBootServices(BootloaderImageHandle, EfiSystemTable);
+
+    change_page_protection(hv_physical_base, size_of_hv_op / 0x1000, 3);
+    map_executable_and_enter(hv_physical_base, HypervisorImage);
 }
