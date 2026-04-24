@@ -11,6 +11,34 @@ uint64_t __vmread(uint64_t Entry);
 uint64_t __readmsr(uint64_t Register);
 uint64_t get_apic_id();
 
+__forceinline void memset(void* address, uint8_t value, uint64_t length)
+{
+	for (uint64_t i = 0; i < length; i++)
+	{
+		*((uint8_t*)address + i) = value;
+	}
+}
+
+__forceinline void memcpy(void* dst, void* src, uint64_t length)
+{
+	for (uint64_t i = 0; i < length; i++)
+	{
+		*((uint8_t*)dst + i) = *((uint8_t*)src + i);
+	}
+}
+
+__forceinline int strlen(const char* string)
+{
+	for (uint32_t i = 0; i < 0x200000; i++) if (!string[i]) return i;
+	return 0x200000;
+}
+
+__forceinline int wstrlen(const wchar_t* string)
+{
+	for (uint32_t i = 0; i < 0x200000; i++) if (!string[i]) return i;
+	return 0x200000;
+}
+
 #define APIC_OFFSET2_ICR_LOWER_32 (0x300ull)
 #define APIC_OFFSET2_ICR_UPPER_32 (0x310ull)
 
@@ -20,33 +48,34 @@ typedef signed short wchar_t;
 #define HYPERVISOR_STATUS_OK 0ull
 
 /*these base from the 4KB aligned physical page after the end of the hypervisors image*/
-// 20 pages
+// 64 pages
 #define HYPERVISOR_PHYSICAL_OFFSET_VMXON_REGIONS (0)
-// 20 pages
-#define HYPERVISOR_PHYSICAL_OFFSET_VMCS_REGIONS (0x14000ull)
-// 80 pages
-#define HYPERVISOR_PHYSICAL_OFFSET_CR3_REGIONS (0x28000ull)
+// 64 pages
+#define HYPERVISOR_PHYSICAL_OFFSET_VMCS_REGIONS (0x40000ull)
+// 256 pages
+#define HYPERVISOR_PHYSICAL_OFFSET_CR3_REGIONS (0x80000ull)
 // 4 pages
-#define HYPERVISOR_PHYSICAL_OFFSET_MSR_REGIONS (0x78000ull)
-// 256 pages (for 2^46 support), cannot support more
-#define HYPERVISOR_PHYSICAL_OFFSET_EPT_REGIONS (0x7C000ull)
-// 80 pages
-#define HYPERVISOR_PHYSICAL_OFFSET_GENERIC_REGIONS (0x17C000ull)
+#define HYPERVISOR_PHYSICAL_OFFSET_MSR_REGIONS (0x180000ull)
+// 512 pages (for 2^47 support), cannot support more
+#define HYPERVISOR_PHYSICAL_OFFSET_EPT_REGIONS (0x184000ull)
+// 256 pages
+#define HYPERVISOR_PHYSICAL_OFFSET_GENERIC_REGIONS (0x384000ull)
 // 5 pages
-#define HYPERVISOR_PHYSICAL_OFFSET_TRANSFER_REGIONS (0x1CC000ull)
-// 32 pages
-#define HYPERVISOR_PHYSICAL_OFFSET_HOST_STACKS (0x1D1000ull)
-#define HYPERVISOR_PHYSICAL_MEMORY_SIZE (0x1D1000ull)
+#define HYPERVISOR_PHYSICAL_OFFSET_TRANSFER_REGIONS (0x484000ull)
+// 64 pages
+#define HYPERVISOR_PHYSICAL_OFFSET_HOST_STACKS (0x489000ull)
+#define HYPERVISOR_PHYSICAL_MEMORY_SIZE (0x4C9000ull)
 
 /* for host state CR3 */
 // 1 MB default virtual size
 #define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_HV_EXE (0xFFFF800000000000ull)
 #define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_EPT (0xFFFF800000100000ull)
-#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_MSR (0xFFFF800000200000ull)
-#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_GENERIC (0xFFFF800000204000ull)
-#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_TRANSFER (0xFFFF800000254000ull)
+#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_MSR (0xFFFF800000300000ull)
+#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_GENERIC (0xFFFF800000304000ull)
+#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_TRANSFER (0xFFFF800000404000ull)
+#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_HOST_STACKS (0xFFFF800000409000ull)
 // References to physical addresses not related to the hypervisor will base here
-#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_FREEMEM (0xFFFF800000259000ull)
+#define HYPERVISOR_VIRTUAL_ADDRESS_SPACE_FREEMEM (0xFFFF800000449000ull)
 
 /* CR3 control region, we use this to map pages to our CR3
 * [4000] a ref to CR3
@@ -1169,6 +1198,12 @@ typedef struct _INTERRUPT_COMMAND_REGISTER_UPPER
 	uint32_t DestinationField : 8;
 } INTERRUPT_COMMAND_REGISTER_UPPER;
 #define INTERRUPT_COMMAND_REGISTER_UPPER_DESTINATION_FIELD (0xffull << 24)
+
+typedef struct _INTERRUPT_DESCRIPTOR_TABLE
+{
+	uint16_t Limit;
+	uint64_t BaseAddress;
+} INTERRUPT_DESCRIPTOR_TABLE;
 
 typedef struct _DOS_HEADER {
 	uint16_t e_magic; // Magic number
