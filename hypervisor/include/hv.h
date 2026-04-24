@@ -1,5 +1,19 @@
 #include <std/stdint.h>
 
+void __writemsr(uint64_t Register, uint64_t Value);
+void __vmwrite(uint64_t Entry, uint64_t Value);
+void __vmclear(uint64_t vmcs);
+void __vmptrld(uint64_t* vmcs_phys_addr_pointer);
+void __vmptrst(uint64_t* vmcs_phys_addr_pointer);
+void __lidt(void* ldt_limit_addr);
+void __sidt(void* ldt_limit_addr);
+uint64_t __vmread(uint64_t Entry);
+uint64_t __readmsr(uint64_t Register);
+uint64_t get_apic_id();
+
+#define APIC_OFFSET2_ICR_LOWER_32 (0x300ull)
+#define APIC_OFFSET2_ICR_UPPER_32 (0x310ull)
+
 typedef uint64_t HYPERVISOR_STATUS;
 typedef signed short wchar_t;
 
@@ -20,6 +34,8 @@ typedef signed short wchar_t;
 #define HYPERVISOR_PHYSICAL_OFFSET_GENERIC_REGIONS (0x17C000ull)
 // 5 pages
 #define HYPERVISOR_PHYSICAL_OFFSET_TRANSFER_REGIONS (0x1CC000ull)
+// 32 pages
+#define HYPERVISOR_PHYSICAL_OFFSET_HOST_STACKS (0x1D1000ull)
 #define HYPERVISOR_PHYSICAL_MEMORY_SIZE (0x1D1000ull)
 
 /* for host state CR3 */
@@ -910,7 +926,7 @@ typedef struct IDT_INTERRUPT_ENTRY64
 #define IDT_INTERRUPT_ENTRY64_OFFSETUPPER (0xFFFFull << 48)
 
 // 64 bit IDT entry
-typedef struct IDT_INTERRUPT_ENTRY128
+typedef struct _IDT_INTERRUPT_ENTRY128
 {
 	uint16_t Offset1; // 0-15
 	uint16_t SegmentSelector; // 16-31
@@ -941,16 +957,6 @@ typedef struct IDT_INTERRUPT_ENTRY128
 #define IDT_INTERRUPT_ENTRY128_OFFSETUPPER16 (0xffffull << 48)
 // base from (IDT_INTERRUPT_ENTRY128*)+1
 #define IDT_INTERRUPT_ENTRY128_UPPER_OFFSETUPPER32 (0xffffffffull)
-
-typedef struct VMX_POINTER_TABLE_ENTRY
-{
-	uint32_t ApicId;
-	void* VMCSReference; // Virtual Machine Control Structure virtual address that points to the physical address that holds the vmcs
-	void* VMXONReference; // vmxon region virtual address that points to the physical address that holds the vmxon region
-	void* VMCS; // virtual address of the vmcs
-	void* VMXON; // virtual address of vmxon
-	void* RSP; // Stack pointer of the vmexit handler
-} VMX_POINTER_TABLE_ENTRY;
 
 typedef struct CODE_SEGMENT_DESCRIPTOR
 {
@@ -1132,11 +1138,145 @@ typedef struct NONPRESENT_DESCRIPTOR
 #define NONPRESENT_DESCRIPTOR_DPL (3ull << 45)
 #define NONPRESENT_DESCRIPTOR_PRESENT (1ull << 47)
 
-
 typedef struct uint128_t
 {
 	uint64_t Lower;
 	uint64_t Upper;
 };
+
+typedef struct _INTERRUPT_COMMAND_REGISTER_LOWER
+{
+	uint8_t Vector; // 0-7
+	uint8_t DeliveryMode : 3; //8-10
+	uint8_t DeliveryStatus : 1; // 11
+	uint8_t Level : 1; // 12
+	uint8_t TriggerMode : 1; // 13
+	uint8_t Reserved1 : 2; // 14-15
+	uint8_t DestinationShorthand : 2; // 16-17
+	uint8_t Reserved2 : 6; // 18-23
+	uint8_t Reserved3; // 24-32
+} INTERRUPT_COMMAND_REGISTER_LOWER;
+#define INTERRUPT_COMMAND_REGISTER_LOWER_VECTOR (0xffull)
+#define INTERRUPT_COMMAND_REGISTER_LOWER_DELIVERY_MODE (3ull << 8)
+#define INTERRUPT_COMMAND_REGISTER_LOWER_DELIVERY_STATUS (1ull << 11);
+#define INTERRUPT_COMMAND_REGISTER_LOWER_LEVEL (1ull << 12)
+#define INTERRUPT_COMMAND_REGISTER_LOWER_TRIGGER_MODE (1ull << 13)
+#define INTERRUPT_COMMAND_REGISTER_LOWER_DESTINATION_SH (1ull << 16)
+
+typedef struct _INTERRUPT_COMMAND_REGISTER_UPPER
+{
+	uint32_t Reserved : 24;
+	uint32_t DestinationField : 8;
+} INTERRUPT_COMMAND_REGISTER_UPPER;
+#define INTERRUPT_COMMAND_REGISTER_UPPER_DESTINATION_FIELD (0xffull << 24)
+
+typedef struct _DOS_HEADER {
+	uint16_t e_magic; // Magic number
+	uint16_t e_cblp; // Bytes on last page of file
+	uint16_t e_cp; // Pages in file
+	uint16_t e_crlc; // Relocations
+	uint16_t e_cparhdr; // Size of header in paragraphs
+	uint16_t e_minalloc; // Minimum extra paragraphs needed
+	uint16_t e_maxalloc; // Maximum extra paragraphs needed
+	uint16_t e_ss; // Initial (relative) SS value
+	uint16_t e_sp; // Initial SP value
+	uint16_t e_csum; // Checksum
+	uint16_t e_ip; // Initial IP value
+	uint16_t e_cs; // Initial (relative) CS value
+	uint16_t e_lfarlc; // File address of relocation table
+	uint16_t e_ovno; // Overlay number
+	uint16_t e_res[4]; // Reserved words
+	uint16_t e_oemid; // OEM identifier (for e_oeminfo)
+	uint16_t e_oeminfo; // OEM information; e_oemid specific
+	uint16_t e_res2[10]; // Reserved words
+	uint32_t e_lfanew; // File address of new exe header
+} DOS_HEADER;
+
+typedef struct _OPTIONAL_HEADER
+{
+	uint32_t Signature;
+	uint16_t Machine;
+	uint16_t NumberOfSections;
+	uint32_t TimeDateStamp;
+	uint32_t PointerToSymbolTable;
+	uint32_t NumberOfSymbolTable;
+	uint16_t OffsetFromMagic2EOOptHeader;
+	uint16_t Characteristics;
+	uint16_t Magic;
+	uint8_t MajorLinkerVersion;
+	uint8_t MinorLinkerVersion;
+	uint32_t SizeOfCode;
+	uint32_t SizeOfInitializedData;
+	uint32_t SizeOfUninitializedData;
+	uint32_t AddressOfEntryPoint; // RVA
+	uint32_t BaseOfCode;
+	uint32_t BaseOfData;
+	uint32_t ImageBase;
+	uint32_t SectionAlignment;
+	uint32_t FileAlignment;
+	uint16_t MajorOpSysVersion;
+	uint16_t MinorOpSysVersion;
+	uint16_t MajorImageVersion;
+	uint16_t MinorImageVersion;
+	uint16_t MajorSubsystemVersion;
+	uint16_t MinorSubsystemVersion;
+	uint32_t Windows32VersionValue; // filled with zeros
+	uint32_t SizeOfImage;
+	uint32_t SizeOfHeaders;
+	uint32_t CheckSum; // images not checked
+	uint16_t Subsystem;
+	uint16_t DllCharacteristics;
+	uint32_t SizeOfStackReserve;
+	uint32_t SizeOfStackCommit;
+	uint32_t SizeOfHeapReserve;
+	uint32_t SizeOfHeapCommit;
+	uint32_t LoaderFlags; // filled with zeros
+	uint32_t NumberOfRvaAndSizes;
+	uint32_t ExportTable; // RVA
+	uint32_t SizeOfExportTable;
+	uint32_t ImportTable; // RVA
+	uint32_t SizeOfImportTable;
+	uint32_t ResourceTable;  // RVA
+	uint32_t SizeOfResourceTable;
+	uint32_t ExceptionTable; // RVA
+	uint32_t SizeOfExceptionTable;
+	uint32_t CertificateTable; // RVA
+	uint32_t SizeOfCertificateTable;
+	uint32_t BaseRelocationTable; // RVA
+	uint32_t SizeOfBaseRelocationTable;
+	uint32_t Debug; // RVA
+	uint32_t SizeOfDebug;
+	uint32_t ArchitectureData; // RVA
+	uint32_t SizeOfArchitectureData;
+	uint32_t GlobalPtr; // RVA
+	uint32_t Reserved1; // zeros
+	uint32_t TLSTable; // RVA
+	uint32_t SizeOfTLSTable;
+	uint32_t LoadConfigTable; // RVA
+	uint32_t SizeOfLoadConfigTable;
+	uint32_t BoundImport; // RVA
+	uint32_t SizeOfBoundImport;
+	uint32_t ImportAddressTable; // RVA
+	uint32_t SizeOfImportAddressTable;
+	uint32_t DelayImportDescriptor; // RVA
+	uint32_t SizeOfDelayImportDescriptor;
+	uint32_t CLRRuntimeHeader; // RVA
+	uint32_t SizeOfCLRRuntimeHeader;
+	uint64_t Reserved2;
+} OPTIONAL_HEADER;
+
+typedef struct _PE_SECTION
+{
+	uint64_t Name;
+	uint32_t VirtualSize;
+	uint32_t VirtualAddress; // RVA
+	uint32_t SizeOfRawData;
+	uint32_t PointerToRawData;
+	uint32_t PointerToRelocations;
+	uint32_t PointerToLinenumbers;
+	uint16_t NumberOfRelocations;
+	uint16_t NumberOfLinenumbers;
+	uint32_t Characteristics;
+} PE_SECTION;
 
 #pragma pack(pop, 1)

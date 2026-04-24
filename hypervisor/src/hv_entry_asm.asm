@@ -3,6 +3,7 @@
 extern HvOpPhysAddr : QWORD
 ; extern VirtCore : QWORD
 VirtCore proto C
+get_apic_id proto C
 
 .code
 pushaq MACRO
@@ -40,8 +41,6 @@ popaq MACRO
     pop rcx
     pop rax
 ENDM
-
-
 
 enable_vmx proc
 	; pasted from T2 Hypervisor, not entirely sure why we even check this
@@ -90,6 +89,13 @@ enable_vmx endp
 idt_entry_0xef proc
 	pushaq
 	cli
+	call get_apic_id
+	xor rdx, rdx
+	mov rcx, 0x1000
+	mul rcx
+	mov rcx, rax
+	mov rdx, [HvOpPhysAddr]
+	add rcx, rdx
 	call enable_vmx
 	sub rsp, 32
 	call VirtCore

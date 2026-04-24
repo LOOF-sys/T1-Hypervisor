@@ -25,7 +25,8 @@ target_include_directories(cdboot SYSTEM PRIVATE
 # Hypervisor
 add_library(hypervisor MODULE
     hypervisor/src/hv_entry.c
-    hypervisor/src/asm/hv_entry_asm.asm
+    hypervisor/src/hv_entry_asm.asm
+    hypervisor/src/intrinsics.asm
 )
 
 set_target_properties(hypervisor PROPERTIES
