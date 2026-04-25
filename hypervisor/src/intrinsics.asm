@@ -58,4 +58,15 @@ __sidt proc
 	ret
 __sidt endp
 
+__cpuid proc
+	mov rax, rcx
+	mov rcx, rdx
+	cpuid
+	mov [r8], rax
+	mov [r8+8], rbx
+	mov [r8+16], rcx
+	mov [r8+24], rdx
+	ret
+__cpuid endp
+
 end

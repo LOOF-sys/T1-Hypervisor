@@ -1,4 +1,4 @@
-#include <std/stdint.h>
+#include <stdint.h>
 
 void __writemsr(uint64_t Register, uint64_t Value);
 void __vmwrite(uint64_t Entry, uint64_t Value);
@@ -7,6 +7,7 @@ void __vmptrld(uint64_t* vmcs_phys_addr_pointer);
 void __vmptrst(uint64_t* vmcs_phys_addr_pointer);
 void __lidt(void* ldt_limit_addr);
 void __sidt(void* ldt_limit_addr);
+void __cpuid(uint64_t Rax, uint64_t Rcx, void* registers);
 uint64_t __vmread(uint64_t Entry);
 uint64_t __readmsr(uint64_t Register);
 uint64_t get_apic_id();
@@ -347,6 +348,8 @@ typedef signed short wchar_t;
 #define IA32_VMX_BASIC_BIT55 0x80000000000000
 
 /* MSRS */
+#define MSR_IA32_X2APIC_ICR 0x830
+#define MSR_IA32_APIC_BASE 0x1B
 #define MSR_IA32_VMX_BASIC 0x480
 #define MSR_IA32_SYSENTER_ESP 0x175
 #define MSR_IA32_SYSENTER_EIP 0x176
@@ -1177,13 +1180,15 @@ typedef struct _INTERRUPT_COMMAND_REGISTER_LOWER
 {
 	uint8_t Vector; // 0-7
 	uint8_t DeliveryMode : 3; //8-10
-	uint8_t DeliveryStatus : 1; // 11
-	uint8_t Level : 1; // 12
-	uint8_t TriggerMode : 1; // 13
-	uint8_t Reserved1 : 2; // 14-15
-	uint8_t DestinationShorthand : 2; // 16-17
-	uint8_t Reserved2 : 6; // 18-23
-	uint8_t Reserved3; // 24-32
+	uint8_t DestinationMode : 1; // 11
+	uint8_t DeliveryStatus : 1; // 12
+	uint8_t Reserved1 : 1; // 13
+	uint8_t Level : 1; // 14
+	uint8_t TriggerMode : 1; // 15
+	uint8_t Reserved2 : 2; // 16-17
+	uint8_t DestinationShorthand : 2; // 18-19
+	uint8_t Reserved3 : 3; // 20-22
+	uint8_t Reserved4; // 23-31
 } INTERRUPT_COMMAND_REGISTER_LOWER;
 #define INTERRUPT_COMMAND_REGISTER_LOWER_VECTOR (0xffull)
 #define INTERRUPT_COMMAND_REGISTER_LOWER_DELIVERY_MODE (3ull << 8)
@@ -1198,6 +1203,38 @@ typedef struct _INTERRUPT_COMMAND_REGISTER_UPPER
 	uint32_t DestinationField : 8;
 } INTERRUPT_COMMAND_REGISTER_UPPER;
 #define INTERRUPT_COMMAND_REGISTER_UPPER_DESTINATION_FIELD (0xffull << 24)
+
+typedef struct _INTERRUPT_COMMAND_REGISTER
+{
+	uint32_t Vector : 8; // 0-7
+	uint32_t DeliveryMode : 3; // 8-10
+	uint32_t DestinationMode : 1; // 11
+	uint32_t DeliveryStatus : 1; // 12
+	uint32_t Reserved1 : 1; // 13
+	uint32_t Level : 1; // 14
+	uint32_t TriggerMode : 1; // 15
+	uint32_t Reserved2 : 2; // 16-17
+	uint32_t DestinationShorthand : 2; // 18-19
+	uint32_t Reserved3 : 11; // 20-31
+	uint32_t Reserved4 : 24; // 32-55
+	uint32_t DestinationField : 8; // 56-63
+} INTERRUPT_COMMAND_REGISTER;
+
+#define INTERRUPT_COMMAND_REGISTER_VECTOR (0xffull)
+#define INTERRUPT_COMMAND_REGISTER_DELIVERY_MODE (3ull << 8)
+#define INTERRUPT_COMMAND_REGISTER_DELIVERY_STATUS (1ull << 11);
+#define INTERRUPT_COMMAND_REGISTER_LEVEL (1ull << 12)
+#define INTERRUPT_COMMAND_REGISTER_TRIGGER_MODE (1ull << 13)
+#define INTERRUPT_COMMAND_REGISTER_DESTINATION_SH (1ull << 16)
+#define INTERRUPT_COMMAND_REGISTER_DESTINATION_FIELD (0xffull << 56)
+
+typedef struct _CPUID_REGISTERS
+{
+	uint64_t rax;
+	uint64_t rbx;
+	uint64_t rcx;
+	uint64_t rdx;
+} CPUID_REGISTERS;
 
 typedef struct _INTERRUPT_DESCRIPTOR_TABLE
 {

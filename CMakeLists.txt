@@ -37,7 +37,6 @@ set_target_properties(hypervisor PROPERTIES
 
 target_include_directories(hypervisor SYSTEM PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/hypervisor/include"
-    "${CMAKE_CURRENT_SOURCE_DIR}/hypervisor/include/std"
 )
 
 if (MSVC)

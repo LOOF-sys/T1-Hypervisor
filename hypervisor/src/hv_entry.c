@@ -1,4 +1,5 @@
 #include <hv.h>
+#include <math.h>
 
 typedef void (*printptrs_t)(uint16_t count, ...);
 typedef uint64_t (*EFI_TEXT_STRING)(void* this, wchar_t* String);
@@ -37,7 +38,36 @@ HYPERVISOR_STATUS HvEntry(uint8_t* ImagePhysicalAddress, uint64_t ImageSize, voi
 	entry_0xef.Offset3 = (target_0xef_routine >> 32) & 0xffffffffull;
 	memcpy((void*)(idt.BaseAddress + 16 * 0xEF), &entry_0xef, 16);
 
-	__readmsr(IA32_APIC_BASE);
+	uint64_t apic_value = __readmsr(MSR_IA32_APIC_BASE);
+	if ((apic_value >> 10) & 1)
+	{
+		INTERRUPT_COMMAND_REGISTER ICR;
+		memset(&ICR, 0, sizeof(ICR));
+		ICR.Vector = 0xEF;
+		ICR.DeliveryMode = 0;
+		ICR.DestinationMode = 0; // physical
+		ICR.Level = 1;
+		ICR.TriggerMode = 0;
+		ICR.DestinationShorthand = 3;
+		__writemsr(MSR_IA32_X2APIC_ICR, *(uint64_t*)&ICR);
+	}
+	else
+	{
+		CPUID_REGISTERS cpuid_regs;
+		__cpuid(0x80000008, 0, &cpuid_regs);
+		uint64_t apic_phys_addr = apic_value & ((pow_u64(2, cpuid_regs.rax & 0xff) - 1) & ~0xFFFull); // hopefully identity mapped
+
+		// continue tmrw
+
+		INTERRUPT_COMMAND_REGISTER_LOWER ICR;
+		memset(&ICR, 0, sizeof(ICR));
+		ICR.Vector = 0xEF;
+		ICR.DeliveryMode = 0;
+		ICR.DestinationMode = 0; // physical
+		ICR.Level = 1;
+		ICR.TriggerMode = 0;
+		ICR.DestinationShorthand = 3;
+	}
 
 	return HYPERVISOR_STATUS_OK;
 }
