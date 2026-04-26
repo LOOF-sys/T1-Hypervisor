@@ -45,6 +45,67 @@ ENDM
 .code
 
 ; rcx: virtual address
+; rdx: physical address with entry bits (rwx, us, pwt/pcd)
+; r8: pages
+; r9: phys addr struct mapping
+allocate_continguous_memory proc
+	push r15
+	push r14
+	push rdi
+	push rsi
+	recursive:
+	mov r15, 0FFFFFFFFFFF000h
+	mov r14, rcx
+	mov rcx, 48
+	mov rdi, 3
+	mov rax, cr4
+	shr rax, 12
+	and rax, 1
+	jz pml4
+	add rcx, 9
+	inc rdi
+	pml4:
+
+	mov rax, cr3
+	create_mapping:
+		and rdi, rdi
+		jz map_512_max
+
+		mov r13, r14
+		sub rcx, 9
+		shr r13, cl
+		and r13, 01FFh
+		lea r12, [rax+8*r13]
+		mov r11, [r12]
+		and r11, 80
+		jnz large_page
+
+		and r11, 1 ; present
+		jz create_new
+		large_page:
+			
+		create_new:
+			mov r11, [rsp+8*rsi]
+			or r11, 11
+			mov [r12], r11
+			mov rax, r11
+			jmp cm_continue
+		map_512_max:
+			
+
+		cm_continue:
+		dec rdi
+		jmp create_mapping
+	cm_end:
+
+	pop rsi
+	pop rdi
+	pop r14
+	pop r15
+	ret
+allocate_continguous_memory endp
+
+; rcx: virtual address
 ; rdx: page count
 ; r8: protection
 change_page_protection proc

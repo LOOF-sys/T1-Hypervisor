@@ -34,31 +34,31 @@ __vmread proc
 __vmread endp
 
 __vmclear proc
-	vmclear rcx
+	vmclear qword ptr [rcx]
 	ret
 __vmclear endp
 
 __vmptrld proc
-	vmptrld [rcx]
+	vmptrld qword ptr [rcx]
 	ret
 __vmptrld endp
 
 __vmptrst proc
-	vmptrst [rcx]
+	vmptrst qword ptr [rcx]
 	ret
 __vmptrst endp
 
 __lidt proc
-	lidt [rcx]
+	lidt fword ptr [rcx]
 	ret
 __lidt endp
 
 __sidt proc
-	sidt [rcx]
+	sidt fword ptr [rcx]
 	ret
 __sidt endp
 
-__cpuid proc
+_cpuid proc
 	mov rax, rcx
 	mov rcx, rdx
 	cpuid
@@ -67,6 +67,6 @@ __cpuid proc
 	mov [r8+16], rcx
 	mov [r8+24], rdx
 	ret
-__cpuid endp
+_cpuid endp
 
 end

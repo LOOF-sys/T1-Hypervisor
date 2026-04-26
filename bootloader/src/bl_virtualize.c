@@ -1,13 +1,11 @@
 #include <bl_utils.h>
-
-#define HYPERVISOR_PHYSICAL_MEMORY_SIZE (0x1D1000ull)
+#define HYPERVISOR_PHYSICAL_MEMORY_SIZE (0x4C9000ull)
 
 typedef (*HvEntry_t)(void* ImagePhysicalAddress, uint64_t ImageSize, void* this, EFI_TEXT_STRING dbgprint, void* printptrs);
 
-int map_executable_and_enter(uint8_t* BaseAddress, uint8_t* file_data, uint32_t file_data_len)
+int map_executable_and_enter(uint8_t* BaseAddress, uint8_t* file_data)
 {
     dbgprint(L"map_executable(): entered routine with hv base & image file: ", 2, BaseAddress, (void*)file_data);
-    dbgprint(L"map_executable(): opt header dbg: ", 2, ((DOS_HEADER*)file_data)->e_lfanew, ((DOS_HEADER*)file_data)->e_lfanew + file_data);
 
     OPTIONAL_HEADER* OptionalHeader = file_data + ((DOS_HEADER*)file_data)->e_lfanew;
     memcpy(BaseAddress, file_data, 0x400);
@@ -136,5 +134,5 @@ EFI_STATUS LaunchHypervisor()
     if (*(uint64_t*)hv_physical_base == 0x1234) dbgprint(L"LaunchHypervisor(): Hypervisor is identity mapped", 0, 0);
     memset(hv_physical_base, 0, size_of_hv_op);
     change_page_protection(hv_physical_base, size_of_hv_op / 0x1000, 3);
-    map_executable_and_enter(hv_physical_base, HypervisorImage, HypervisorInfo->FileSize);
+    map_executable_and_enter(hv_physical_base, HypervisorImage);
 }

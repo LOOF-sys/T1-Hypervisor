@@ -1,45 +1,5 @@
 #include <stdint.h>
 
-void __writemsr(uint64_t Register, uint64_t Value);
-void __vmwrite(uint64_t Entry, uint64_t Value);
-void __vmclear(uint64_t vmcs);
-void __vmptrld(uint64_t* vmcs_phys_addr_pointer);
-void __vmptrst(uint64_t* vmcs_phys_addr_pointer);
-void __lidt(void* ldt_limit_addr);
-void __sidt(void* ldt_limit_addr);
-void __cpuid(uint64_t Rax, uint64_t Rcx, void* registers);
-uint64_t __vmread(uint64_t Entry);
-uint64_t __readmsr(uint64_t Register);
-uint64_t get_apic_id();
-
-__forceinline void memset(void* address, uint8_t value, uint64_t length)
-{
-	for (uint64_t i = 0; i < length; i++)
-	{
-		*((uint8_t*)address + i) = value;
-	}
-}
-
-__forceinline void memcpy(void* dst, void* src, uint64_t length)
-{
-	for (uint64_t i = 0; i < length; i++)
-	{
-		*((uint8_t*)dst + i) = *((uint8_t*)src + i);
-	}
-}
-
-__forceinline int strlen(const char* string)
-{
-	for (uint32_t i = 0; i < 0x200000; i++) if (!string[i]) return i;
-	return 0x200000;
-}
-
-__forceinline int wstrlen(const wchar_t* string)
-{
-	for (uint32_t i = 0; i < 0x200000; i++) if (!string[i]) return i;
-	return 0x200000;
-}
-
 #define APIC_OFFSET2_ICR_LOWER_32 (0x300ull)
 #define APIC_OFFSET2_ICR_UPPER_32 (0x310ull)
 
@@ -391,6 +351,46 @@ typedef signed short wchar_t;
 // CR4 GH Mask reserved bits
 #define MSR_IA32_VMX_CR4_FIXED0 0x488
 #define MSR_IA32_VMX_CR4_FIXED1 0x489
+
+void __writemsr(uint64_t Register, uint64_t Value);
+void __vmwrite(uint64_t Entry, uint64_t Value);
+void __vmclear(uint64_t vmcs);
+void __vmptrld(uint64_t* vmcs_phys_addr_pointer);
+void __vmptrst(uint64_t* vmcs_phys_addr_pointer);
+void __lidt(void* ldt_limit_addr);
+void __sidt(void* ldt_limit_addr);
+void _cpuid(uint64_t Rax, uint64_t Rcx, void* registers);
+uint64_t __vmread(uint64_t Entry);
+uint64_t __readmsr(uint64_t Register);
+uint64_t get_apic_id();
+
+__forceinline void memset(void* address, uint8_t value, uint64_t length)
+{
+	for (uint64_t i = 0; i < length; i++)
+	{
+		*((uint8_t*)address + i) = value;
+	}
+}
+
+__forceinline void memcpy(void* dst, void* src, uint64_t length)
+{
+	for (uint64_t i = 0; i < length; i++)
+	{
+		*((uint8_t*)dst + i) = *((uint8_t*)src + i);
+	}
+}
+
+__forceinline int strlen(const char* string)
+{
+	for (uint32_t i = 0; i < 0x200000; i++) if (!string[i]) return i;
+	return 0x200000;
+}
+
+__forceinline int wstrlen(const wchar_t* string)
+{
+	for (uint32_t i = 0; i < 0x200000; i++) if (!string[i]) return i;
+	return 0x200000;
+}
 
 #pragma pack(push, 1)
 

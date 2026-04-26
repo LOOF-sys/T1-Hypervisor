@@ -91,7 +91,7 @@ idt_entry_0xef proc
 	cli
 	call get_apic_id
 	xor rdx, rdx
-	mov rcx, 0x1000
+	mov rcx, 01000h
 	mul rcx
 	mov rcx, rax
 	mov rdx, [HvOpPhysAddr]
