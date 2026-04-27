@@ -49,10 +49,8 @@ ENDM
 ; r8: pages
 ; r9: phys addr struct mapping
 allocate_continguous_memory proc
-	push r15
-	push r14
-	push rdi
-	push rsi
+	pushaq
+	cli
 	recursive:
 	mov r15, 0FFFFFFFFFFF000h
 	mov r14, rcx
@@ -66,6 +64,7 @@ allocate_continguous_memory proc
 	inc rdi
 	pml4:
 
+	xor r10, r10
 	mov rax, cr3
 	create_mapping:
 		and rdi, rdi
@@ -77,43 +76,123 @@ allocate_continguous_memory proc
 		and r13, 01FFh
 		lea r12, [rax+8*r13]
 		mov r11, [r12]
-		and r11, 80
-		jnz large_page
+		and r11, 80h
+		cmp r11, 80h
+		je large_page
 
+		mov rbx, r8
+		mov r11, [r12]
 		and r11, 1 ; present
 		jz create_new
+		mov rax, [r12]
+		and rax, r15
+		mov rbp, 5
+		import
+		jmp cm_continue
 		large_page:
-			
+			cmp rdi, 1
+			je pt_page
+			jmp pd_page
+			pt_page:
+				mov r13, rdx
+				mov r11, 0FFFFFFFFFFE01FFFh
+				and r13, r11
+				import
+				mov [r12], r13
+				xor r8, r8 ; risk if this is mapped say on the border of a large page, it will only map to the border, not the full 512, compensate by checking mapping
+				jmp cm_end
+			pd_page:
+				mov r13, rdx
+				mov r11, 0FFFFFFFFC0000FFFh
+				import
+				and r13, r11
+				mov [r12], r13
+				xor r8, r8
+				jmp cm_end
 		create_new:
-			mov r11, [rsp+8*rsi]
+			lea rsi, [rdi-1]
+			mov r11, [r9+8*rsi]
 			or r11, 11
 			mov [r12], r11
 			mov rax, r11
+			import
 			jmp cm_continue
 		map_512_max:
-			
+			import
+			inc r10
+			dec r8
+			dec rbx
+			mov rsi, r14
+			mov r13, 01FF000h
+			and rsi, r13
+			shr rsi, 12
+			add rsi, r8
+			cmp rsi, 511
+			jbe bypass_limit_check
+				sub rsi, r8
+				mov r13, 511
+				sub r13, rsi
+				mov r8, r13
+				add rsi, r8
+			bypass_limit_check:
+			lea r13, [rax+8*rsi]
+			mov rcx, rdx
+			mov r11, rax
+			mov r12, 01000h
+			xor rdx, rdx
+			mov rax, r8
+			mul r12
+			mov rdx, rcx
+			mov r12, rax
+			mov rax, r11
+			mov r11, rdx
+			add r11, r12 ; computed phys addr with bits already (args)
+			mov [r13], r11
+			and r8, r8
+			jz cm_end
 
+			cmp r10, 512
+			je cm_end
+
+			jmp map_512_max
 		cm_continue:
 		dec rdi
 		jmp create_mapping
 	cm_end:
 
-	pop rsi
-	pop rdi
-	pop r14
-	pop r15
+	and rbx, rbx
+	jz done
+	mov r8, rbx
+	add r9, 03000h ; more structs needed
+	mov rcx, r14
+	mov r15, 01000h
+	mov r14, rdx
+	xor rdx, rdx
+	mov rax, r10
+	mul r15
+	mov rdx, r14
+	add rcx, rax
+	add rdx, rax
+	jmp recursive
+
+	done:
+	popaq
+	sti
 	ret
 allocate_continguous_memory endp
 
 ; rcx: virtual address
 ; rdx: page count
 ; r8: protection
+; r9: execute disable
 change_page_protection proc
 	pushaq
 	recursive_call:
 	mov r15, 0FFFFFFFFFFF000h
 	mov r14, 48 ; pml4
 	mov rbx, 4
+	mov rdi, r9
+	shl rdi, 63
 	mov rax, cr4
 	shr rax, 12
 	and rax, 1
@@ -174,9 +253,10 @@ change_page_protection proc
 		dec r10
 		lea r14, [rax+r10*8]
 		mov r13, [r14]
-		mov r12, 3
+		mov r12, 08000000000000003h
 		not r12
 		or r12, r8
+		or r12, rdi
 		and r13, r12
 		mov [r14], r13
 		push rax
@@ -379,7 +459,11 @@ hybrid_mode_cr3mapper_shellcode endp
 
 send_info_2console proc
 	pushaq
-	sub rsp, 128
+	pushfq
+	mov rax, [rsp]
+	sub rsp, 136
+	mov [rsp+120], rax
+	mov rax, [rsp+256]
 	mov [rsp+32], rax
 	mov [rsp+40], rbx
 	mov [rsp+48], rdi
@@ -391,8 +475,10 @@ send_info_2console proc
 	mov [rsp+96], r13
 	mov [rsp+104], r14
 	mov [rsp+112], r15
+	mov [rsp+128], rbp
 	call asm_notify
-	add rsp, 128
+	add rsp, 136
+	popfq
 	popaq
 	ret
 send_info_2console endp

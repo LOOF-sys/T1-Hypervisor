@@ -18,7 +18,8 @@ int map_executable_and_enter(uint8_t* BaseAddress, uint8_t* file_data)
     // done, returns to main
 }
 
-void change_page_protection(void* virtual_addr, uint64_t page_count, uint64_t protection);
+void allocate_continguous_memory(void* virtual_address, uint64_t physical_address, uint64_t page_count, uint64_t* cr3_structures);
+void change_page_protection(void* virtual_addr, uint64_t page_count, uint64_t protection, uint8_t execute_disable_bit);
 void manual_map_phys_mem_2cr3(void* va_target, void* va_return, void* pmva_code_base, void* pmpa_need_mapped, void* pmpa_code_base, void* pmpa_rsp, uint64_t pmpc_need_mapped);
 void map_phys_mem_2cr3(void* va_target, void* pmpa_need_mapped, uint64_t pmpc_need_mapped);
 EFI_STATUS LaunchHypervisor()
@@ -130,9 +131,20 @@ EFI_STATUS LaunchHypervisor()
     }
     dbgprint(L"LaunchHypervisor(): Allocated physical memory: ", 2, hv_physical_base, size_of_hv_op);
 
+    uint64_t cr3_structs[4];
+    cr3_structs[0] = hv_physical_base;
+    cr3_structs[1] = hv_physical_base + 0x1000;
+    cr3_structs[2] = hv_physical_base + 0x2000;
+    cr3_structs[3] = hv_physical_base + 0x3000;
+
+    allocate_continguous_memory((void*)0x123DEADBEEF, hv_physical_base, 1, cr3_structs);
+    dbgprint(L"LaunchHypervisor(): trying call", 0, 0);
+    *(uint64_t*)0x123DEADBEEF = 0x5555;
+    if (*(uint64_t*)hv_physical_base == 0x5555) dbgprint(L"LaunchHypervisor(): allocate continguous mem works", 0, 0);
+
     *(uint64_t*)hv_physical_base = 0x1234;
     if (*(uint64_t*)hv_physical_base == 0x1234) dbgprint(L"LaunchHypervisor(): Hypervisor is identity mapped", 0, 0);
     memset(hv_physical_base, 0, size_of_hv_op);
-    change_page_protection(hv_physical_base, size_of_hv_op / 0x1000, 3);
+    change_page_protection(hv_physical_base, size_of_hv_op / 0x1000, 3, 0);
     map_executable_and_enter(hv_physical_base, HypervisorImage);
 }
