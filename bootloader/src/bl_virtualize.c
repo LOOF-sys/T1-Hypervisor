@@ -137,11 +137,6 @@ EFI_STATUS LaunchHypervisor()
     cr3_structs[2] = hv_physical_base + 0x2000;
     cr3_structs[3] = hv_physical_base + 0x3000;
 
-    allocate_continguous_memory((void*)0x123DEADBEEF, hv_physical_base, 1, cr3_structs);
-    dbgprint(L"LaunchHypervisor(): trying call", 0, 0);
-    *(uint64_t*)0x123DEADBEEF = 0x5555;
-    if (*(uint64_t*)hv_physical_base == 0x5555) dbgprint(L"LaunchHypervisor(): allocate continguous mem works", 0, 0);
-
     *(uint64_t*)hv_physical_base = 0x1234;
     if (*(uint64_t*)hv_physical_base == 0x1234) dbgprint(L"LaunchHypervisor(): Hypervisor is identity mapped", 0, 0);
     memset(hv_physical_base, 0, size_of_hv_op);

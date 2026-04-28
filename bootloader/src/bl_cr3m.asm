@@ -51,6 +51,10 @@ ENDM
 allocate_continguous_memory proc
 	pushaq
 	cli
+	mov rax, cr0
+	push rax
+	and rax, 0FFFEFFFFh
+	mov cr0, rax
 	recursive:
 	mov r15, 0FFFFFFFFFFF000h
 	mov r14, rcx
@@ -86,8 +90,6 @@ allocate_continguous_memory proc
 		jz create_new
 		mov rax, [r12]
 		and rax, r15
-		mov rbp, 5
-		import
 		jmp cm_continue
 		large_page:
 			cmp rdi, 1
@@ -97,14 +99,12 @@ allocate_continguous_memory proc
 				mov r13, rdx
 				mov r11, 0FFFFFFFFFFE01FFFh
 				and r13, r11
-				import
 				mov [r12], r13
 				xor r8, r8 ; risk if this is mapped say on the border of a large page, it will only map to the border, not the full 512, compensate by checking mapping
 				jmp cm_end
 			pd_page:
 				mov r13, rdx
 				mov r11, 0FFFFFFFFC0000FFFh
-				import
 				and r13, r11
 				mov [r12], r13
 				xor r8, r8
@@ -115,10 +115,9 @@ allocate_continguous_memory proc
 			or r11, 11
 			mov [r12], r11
 			mov rax, r11
-			import
+			and rax, r15
 			jmp cm_continue
 		map_512_max:
-			import
 			inc r10
 			dec r8
 			dec rbx
@@ -147,6 +146,7 @@ allocate_continguous_memory proc
 			mov rax, r11
 			mov r11, rdx
 			add r11, r12 ; computed phys addr with bits already (args)
+			or r11, 11
 			mov [r13], r11
 			and r8, r8
 			jz cm_end
@@ -163,7 +163,7 @@ allocate_continguous_memory proc
 	and rbx, rbx
 	jz done
 	mov r8, rbx
-	add r9, 03000h ; more structs needed
+	add r9, 32 ; more structs needed
 	mov rcx, r14
 	mov r15, 01000h
 	mov r14, rdx
@@ -176,8 +176,10 @@ allocate_continguous_memory proc
 	jmp recursive
 
 	done:
-	popaq
+	pop rax
+	mov cr0, rax
 	sti
+	popaq
 	ret
 allocate_continguous_memory endp
 
@@ -188,6 +190,10 @@ allocate_continguous_memory endp
 change_page_protection proc
 	pushaq
 	recursive_call:
+	mov rax, cr0
+	push rax
+	and rax, 0FFFEFFFFh
+	mov cr0, rax
 	mov r15, 0FFFFFFFFFFF000h
 	mov r14, 48 ; pml4
 	mov rbx, 4
@@ -215,30 +221,53 @@ change_page_protection proc
 		shr r13, cl
 		mov rcx, r9
 		and r13, 01FFh
-		lea rax, [rax+r13*8]
-		mov rax, [rax]
-		mov r13, rax
-		and rax, r15
+		lea r12, [rax+r13*8]
+		mov r13, [r12]
 		shr r13, 7
 		and r13, 1
-		jnz get_finished
+		jnz large_page
+		mov rax, [r12]
+		and rax, r15
 		jmp get_hiearchy_owner
+		large_page:
+			mov rax, rdx
+			xor rdx, rdx
+			mov r10, 512
+			cmp rbx, 1
+			je one_mb
+			mov r10, 262144
+			one_mb:
+			div r10
+			mov rdx, rax
+			write_pages:
+				lea r9, [r12+8*rdx]
+				mov r13, [r9]
+				mov r11, 08000000000000003h
+				not r11
+				and r13, r11
+				or r13, r8
+				or r13, rdi
+				mov [r9], r13
+				push rdx
+				mov r15, 0FFFFFFFFFFE00000h
+				mov rax, 0200000h
+				cmp r10, 512
+				je one_mb_mask
+				mov r15, 0FFFFFFFFC0000000h
+				mov rax, 040000000h
+				one_mb_mask:
+				mov rsi, rcx
+				and rsi, r15
+				mov r14, rdx
+				xor rdx, rdx
+				mul r14
+				add rsi, rax
+				invlpg [rsi]
+				pop rdx
+				dec rdx
+				js end_bl
+				jmp write_pages
 	get_finished:
-
-	cmp rbx, 1
-	je add_1
-	push rax
-	mov rax, rdx
-	xor rdx, rdx
-	mov r10, 512
-	div r10
-	mov rdx, rax
-	pop rax
-	and rdx, rdx
-	jnz no_zero
-	inc rdx
-	no_zero:
-	add_1:
 	
 	xor r11, r11
 	mov r10, rdx
@@ -255,9 +284,9 @@ change_page_protection proc
 		mov r13, [r14]
 		mov r12, 08000000000000003h
 		not r12
-		or r12, r8
-		or r12, rdi
 		and r13, r12
+		or r13, r8
+		or r13, rdi
 		mov [r14], r13
 		push rax
 		push rdx
@@ -279,6 +308,8 @@ change_page_protection proc
 	add rcx, 0200000h
 	jmp recursive_call
 	end_bl:
+	pop rax
+	mov cr0, rax
 	popaq
 	ret
 change_page_protection endp
