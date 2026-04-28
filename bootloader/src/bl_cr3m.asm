@@ -96,17 +96,21 @@ allocate_continguous_memory proc
 			je pt_page
 			jmp pd_page
 			pt_page:
-				mov r13, rdx
 				mov r11, 0FFFFFFFFFFE01FFFh
-				and r13, r11
-				mov [r12], r13
+				and rdx, r11
+				mov [r12], rdx
+                mov r11, 0FFFFFFFFFFE00000h
+                and r14, r11
+                invlpg [r14]
 				xor r8, r8 ; risk if this is mapped say on the border of a large page, it will only map to the border, not the full 512, compensate by checking mapping
 				jmp cm_end
 			pd_page:
-				mov r13, rdx
 				mov r11, 0FFFFFFFFC0000FFFh
-				and r13, r11
-				mov [r12], r13
+				and rdx, r11
+				mov [r12], rdx
+                mov r11, 0FFFFFFFFC0000000h
+                and r14, r11
+                invlpg [r14]
 				xor r8, r8
 				jmp cm_end
 		create_new:
@@ -148,6 +152,9 @@ allocate_continguous_memory proc
 			add r11, r12 ; computed phys addr with bits already (args)
 			or r11, 11
 			mov [r13], r11
+            mov r11, r14
+            add r11, r12
+            invlpg [r11]
 			and r8, r8
 			jz cm_end
 
