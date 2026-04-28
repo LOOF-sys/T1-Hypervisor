@@ -163,7 +163,7 @@ allocate_continguous_memory proc
 	and rbx, rbx
 	jz done
 	mov r8, rbx
-	add r9, 32 ; more structs needed
+	add r9, 24 ; more structs needed
 	mov rcx, r14
 	mov r15, 01000h
 	mov r14, rdx
