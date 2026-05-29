@@ -69,4 +69,45 @@ _cpuid proc
 	ret
 _cpuid endp
 
+
+__readrsp proc
+	mov rax, rsp
+	ret
+__readrsp endp
+
+__readcs proc
+	mov rax, cs
+	ret
+__readcs endp
+
+__readds proc
+	mov rax, ds
+	ret
+__readds endp
+
+__reades proc
+	mov rax, es
+	ret
+__reades endp
+
+__readfs proc
+	mov rax, fs
+	ret
+__readfs endp
+
+__readgs proc
+	mov rax, gs
+	ret
+__readgs endp
+
+__readss proc
+	mov rax, ss
+	ret
+__readss endp
+
+__readtr proc
+	str rax
+	ret
+__readtr endp
+
 end

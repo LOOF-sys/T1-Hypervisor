@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 4.2)
+cmake_minimum_required(VERSION 3.2)
 enable_language(ASM_MASM)
 
 # Bootloader
@@ -27,6 +27,7 @@ add_library(hypervisor MODULE
     hypervisor/src/hv_entry.c
     hypervisor/src/hv_entry_asm.asm
     hypervisor/src/intrinsics.asm
+    hypervisor/src/hv_cr3m.asm
 )
 
 set_target_properties(hypervisor PROPERTIES

@@ -103,7 +103,7 @@ allocate_continguous_memory proc
                 and r14, r11
                 invlpg [r14]
 				xor r8, r8 ; risk if this is mapped say on the border of a large page, it will only map to the border, not the full 512, compensate by checking mapping
-				jmp cm_end
+				jmp done
 			pd_page:
 				mov r11, 0FFFFFFFFC0000FFFh
 				and rdx, r11
@@ -112,7 +112,7 @@ allocate_continguous_memory proc
                 and r14, r11
                 invlpg [r14]
 				xor r8, r8
-				jmp cm_end
+				jmp done
 		create_new:
 			lea rsi, [rdi-1]
 			mov r11, [r9+8*rsi]

@@ -3,6 +3,18 @@
 
 typedef (*HvEntry_t)(void* ImagePhysicalAddress, uint64_t ImageSize, void* this, EFI_TEXT_STRING dbgprint, void* printptrs);
 
+void allocate_continguous_memory(void* virtual_address, uint64_t physical_address, uint64_t page_count, uint64_t* cr3_structures);
+void change_page_protection(void* virtual_addr, uint64_t page_count, uint64_t protection, uint8_t execute_disable_bit);
+void manual_map_phys_mem_2cr3(void* va_target, void* va_return, void* pmva_code_base, void* pmpa_need_mapped, void* pmpa_code_base, void* pmpa_rsp, uint64_t pmpc_need_mapped);
+void map_phys_mem_2cr3(void* va_target, void* pmpa_need_mapped, uint64_t pmpc_need_mapped);
+
+uint64_t pow_u64(uint64_t base, uint64_t exponent)
+{
+    uint64_t result = 1;
+    for (uint64_t i = 0; i < exponent; i++) result = result * base;
+    return result;
+}
+
 int map_executable_and_enter(uint8_t* BaseAddress, uint8_t* file_data)
 {
     dbgprint(L"map_executable(): entered routine with hv base & image file: ", 2, BaseAddress, (void*)file_data);
@@ -18,10 +30,6 @@ int map_executable_and_enter(uint8_t* BaseAddress, uint8_t* file_data)
     // done, returns to main
 }
 
-void allocate_continguous_memory(void* virtual_address, uint64_t physical_address, uint64_t page_count, uint64_t* cr3_structures);
-void change_page_protection(void* virtual_addr, uint64_t page_count, uint64_t protection, uint8_t execute_disable_bit);
-void manual_map_phys_mem_2cr3(void* va_target, void* va_return, void* pmva_code_base, void* pmpa_need_mapped, void* pmpa_code_base, void* pmpa_rsp, uint64_t pmpc_need_mapped);
-void map_phys_mem_2cr3(void* va_target, void* pmpa_need_mapped, uint64_t pmpc_need_mapped);
 EFI_STATUS LaunchHypervisor()
 {
     EFI_STATUS Status;

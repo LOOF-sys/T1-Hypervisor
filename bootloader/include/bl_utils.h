@@ -61,6 +61,14 @@ EFI_STATUS LaunchHypervisor();
 
 #pragma pack(push, 1)
 
+typedef struct _CPUID_REGISTERS
+{
+	uint64_t rax;
+	uint64_t rbx;
+	uint64_t rcx;
+	uint64_t rdx;
+} CPUID_REGISTERS;
+
 typedef struct _DOS_HEADER {
 	uint16_t e_magic; // Magic number
 	uint16_t e_cblp; // Bytes on last page of file

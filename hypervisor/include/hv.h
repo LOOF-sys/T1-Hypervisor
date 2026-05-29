@@ -363,6 +363,7 @@ void _cpuid(uint64_t Rax, uint64_t Rcx, void* registers);
 uint64_t __vmread(uint64_t Entry);
 uint64_t __readmsr(uint64_t Register);
 uint64_t get_apic_id();
+uint64_t __readcs();
 
 __forceinline void memset(void* address, uint8_t value, uint64_t length)
 {
@@ -438,7 +439,7 @@ typedef struct GUEST_INTERRUPT_STATUS
 
 typedef struct SEGMENT_SELECTOR
 {
-	uint16_t CPL : 2; // 0-1
+	uint16_t RPL : 2; // 0-1
 	uint16_t TableIndicator : 1; // 0 = GDT | 1 = LDT // 2
 	uint16_t Selector : 13; // 3-15
 } SEGMENT_SELECTOR;
@@ -1073,10 +1074,35 @@ typedef struct CALL_GATE_DESCRIPTOR
 #define CALL_GATE_DESCRIPTOR_TYPE (0xFull << 40)
 #define CALL_GATE_DESCRIPTOR_UNK2 (1ull << 44)
 #define CALL_GATE_DESCRIPTOR_DPL (3ull << 45)
-#define CALL_GATE_DESCRIPTOR (1ull << 47)
+#define CALL_GATE_DESCRIPTOR_PRESENT (1ull << 47)
 #define CALL_GATE_DESCRIPTOR_OFFSET_UPPER (0xFFFFull << 48)
 
-typedef struct LDT_DESCRIPTOR // 16 bytes
+typedef struct CALL_GATE_DESCRIPTOR64
+{
+	uint16_t OffsetLower16; // 0-15
+	SEGMENT_SELECTOR SegmentSelector; // size is 16 bits // 16-31
+	uint16_t Unk1 : 8; // set to zero // 32-39
+	uint16_t Type : 4; // 1100b // 40-43
+	uint16_t Unk2 : 1; // set to zero // 44
+	uint16_t DPL : 2; // 45-46
+	uint16_t Present : 1; // 47
+	uint16_t OffsetUpper16; // 48-63
+	uint64_t OffsetLower32 : 32;
+	uint64_t OffsetUpper32 : 32;
+} CALL_GATE_DESCRIPTOR64;
+#define CALL_GATE_DESCRIPTOR64_OFFSET_LOWER16 (0xFFFFull)
+#define CALL_GATE_DESCRIPTOR64_SEGMENT_SELECTOR (0xFFFFull << 16)
+#define CALL_GATE_DESCRIPTOR64_PARAM_COUNT (0x1Full << 32)
+#define CALL_GATE_DESCRIPTOR64_UNK1 (7ull << 37)
+#define CALL_GATE_DESCRIPTOR64_TYPE (0xFull << 40)
+#define CALL_GATE_DESCRIPTOR64_UNK2 (1ull << 44)
+#define CALL_GATE_DESCRIPTOR64_DPL (3ull << 45)
+#define CALL_GATE_DESCRIPTOR64 (1ull << 47)
+#define CALL_GATE_DESCRIPTOR64_OFFSET_UPPER16 (0xFFFFull << 48)
+#define CALL_GATE_DESCRIPTOR64_UPPER8_OFFSET_LOWER32 (0xFFFFFFFFull)
+#define CALL_GATE_DESCRIPTOR64_UPPER8_OFFSET_UPPER32 (0xFFFFFFFFull << 32)
+
+typedef struct LDT_DESCRIPTOR64 // 16 bytes
 {
 	uint16_t SegmentLimit;
 	uint32_t BaseAddressLower24 : 24;
